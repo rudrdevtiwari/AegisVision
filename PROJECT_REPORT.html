@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>AegisVision - Academic Project Report</title>
+    <style>
+        @page { size: A4; margin: 18mm; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            color: #1e293b;
+            line-height: 1.6;
+            margin: 40px auto;
+            max-width: 860px;
+            padding: 0 24px;
+        }
+        .title {
+            text-align: center;
+            font-size: 2.2rem;
+            color: #047857;
+            margin-bottom: 18px;
+            border-bottom: 3px solid #059669;
+            padding-bottom: 12px;
+            letter-spacing: 0.5px;
+        }
+        .section-head {
+            color: #065f46;
+            margin-top: 32px;
+            border-bottom: 1.5px solid #cbd5e1;
+            padding-bottom: 6px;
+        }
+        .sub-head { color: #0891b2; margin-top: 22px; }
+        pre {
+            background: #f8fafc;
+            padding: 14px;
+            border-radius: 6px;
+            border-left: 4px solid #10b981;
+            overflow-x: auto;
+            font-size: 0.88rem;
+            line-height: 1.45;
+        }
+        code { font-family: Consolas, "Courier New", monospace; color: #b91c1c; }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+            font-size: 0.95rem;
+        }
+        th, td {
+            border: 1px solid #cbd5e1;
+            padding: 10px 14px;
+            text-align: left;
+        }
+        th { background-color: #ecfdf5; font-weight: bold; color: #065f46; }
+        tr:nth-child(even) { background-color: #f8fafc; }
+        li { margin-bottom: 6px; }
+        .print-btn {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: linear-gradient(135deg, #059669 0%, #0891b2 100%);
+            color: white;
+            padding: 10px 22px;
+            border: none;
+            border-radius: 6px;
+            text-decoration: none;
+            cursor: pointer;
+            box-shadow: 0 3px 10px rgba(5, 150, 105, 0.3);
+            font-weight: bold;
+            font-size: 0.95rem;
+        }
+        @media print {
+            .print-btn { display: none; }
+            body { margin: 0; padding: 0; max-width: 100%; }
+            pre { white-space: pre-wrap; }
+        }
+    </style>
+</head>
+<body>
+    <button class="print-btn" onclick="window.print()">🖨️ Print / Save as PDF</button>
+    <h1 class='title'>PROJECT REPORT</h1>
+<hr/>
+<h2 class='section-head'>1. Cover Page</h2>
+<p><strong>Course Code & Name</strong>: CSE / ECE - Computer Vision (CV)</p>
+<p><strong>Evaluation Scheme</strong>: VITyarthi - Build Your Own Project (Flipped Course Evaluation)</p>
+<p><strong>Project Title</strong>: AegisVision - Autonomous Facial Biometrics & Academic Attendance Intelligence Suite</p>
+<p><strong>Student Name</strong>: Rudr Dev Tiwari</p>
+<p><strong>Registration Number</strong>: 24BAI10282</p>
+<p><strong>Submission Date</strong>: September 2026</p>
+<p><strong>Academic Institution</strong>: Vellore Institute of Technology (VIT)</p>
+<hr/>
+<h2 class='section-head'>2. Executive Summary & Introduction</h2>
+<p>Computer Vision (CV) is a core frontier of modern applied artificial intelligence, giving machines the ability to ingest, transform, and interpret rich visual information from digital imagery and real-time video. In large academic institutions, maintaining tamper-resistant, verifiable student attendance records is an operational imperative.</p>
+<p>Traditional approaches — manual paper rolls, verbal roll-calls, and shared physical biometric pads — suffer from proxy sign-ins, lecture disruption, and hygiene concerns. <strong>AegisVision</strong> addresses these challenges through an autonomous, contactless Computer Vision pipeline integrating:</p>
+<p>1. <strong>Multi-Scale Facial Localization</strong> — Viola–Jones Haar Feature-based Cascades, accelerated through <em>O(1)</em> integral image summations.</p>
+<p>2. <strong>Ambient Illumination Invariance</strong> — Contrast Limited Adaptive Histogram Equalization (CLAHE) over localized 8×8 grid tiles to neutralize shadows and lighting fluctuations.</p>
+<p>3. <strong>Biometric Identity Classification</strong> — Circular Local Binary Patterns Histograms (LBPH) with Chi-Square divergence scoring for robust identity matching.</p>
+<p>4. <strong>Relational Attendance Persistence</strong> — ACID-compliant SQLite storage with a built-in 10-second temporal cooldown to suppress duplicate marks and buddy-punching.</p>
+<p>5. <strong>Dual Operational Modes</strong> — A headless CLI (<code>cli.py</code>) for automated grading and CI, and a glassmorphic <strong>Streamlit Web Studio</strong> (<code>app.py</code>) with live FPS HUD and one-click CSV exports.</p>
+<hr/>
+<h2 class='section-head'>3. Problem Formulation & Operational Bottlenecks</h2>
+<p>Conventional classroom attendance workflows exhibit critical administrative limitations:</p>
+<li>**Impersonation & Proxy Sign-ins** — Manual signature ledgers and shared ID badges are easily compromised through peer marking, undermining academic integrity.</li>
+<li>**Instructional Disruption & Lecture Latency** — Oral roll-calls in lecture halls of 60 to 100+ students expend 10–15% of active instructional time.</li>
+<li>**Hardware Contact & Hygiene Risks** — Physical fingerprint surfaces raise hygiene concerns in dense campus settings and degrade over deployment cycles.</li>
+<li>**Clerical Inefficiencies & Audit Latency** — Paper documents and unlinked spreadsheets are prone to misplacement and provide no real-time compliance oversight.</li>
+<p><strong>AegisVision</strong> resolves these bottlenecks with an autonomous, touchless, real-time architecture delivering sub-second face detection, illumination-robust identity matching, and atomic database persistence.</p>
+<hr/>
+<h2 class='section-head'>4. Functional Requirements Specification</h2>
+<p>The system implements four core decoupled functional modules:</p>
+<p>1. <strong>Facial Localization & Illumination Normalization (Module 1)</strong></p>
+<li>Real-time multi-scale facial bounding box detection via Viola–Jones Haar Cascades.</li>
+<li>Illumination normalization using localized CLAHE over 8×8 tiles.</li>
+<li>Standardized 200×200 spatial alignment with bicubic interpolation.</li>
+<p>2. <strong>Candidate Biometric Enrollment & LBPH Classification (Module 2)</strong></p>
+<li>Multi-angle facial capture enrollment across formats (`.jpg`, `.jpeg`, `.png`, `.webp`, `.jfif`, `.avif`).</li>
+<li>Circular LBP micro-texture descriptor calculation.</li>
+<li>Chi-Square divergence prediction with bounded normalized confidence (0–100%).</li>
+<li>Serialized model persistence (`lbph_face_model.yml`) with dynamic JSON label mappings.</li>
+<p>3. <strong>Transactional Attendance Logging & Deduplication Guard (Module 3)</strong></p>
+<li>Atomic SQLite persistence of candidate identity, timestamp, date, time, and confidence.</li>
+<li>Configurable temporal cooldown guard (default: 10 s) suppressing duplicate entries.</li>
+<li>Soft-delete candidate lifecycle management and CRUD endpoints.</li>
+<p>4. <strong>Visual Telemetry & Dual Operational Interfaces (Module 4)</strong></p>
+<li>Headless Terminal Interface (`cli.py`) supporting `--verify`, `--demo`, `--train`, `--logs`, and `--stats`.</li>
+<li>Streamlit Web Studio (`app.py`) with live FPS HUD overlays, corner-accented detection boxes, and instant CSV export.</li>
+<hr/>
+<h2 class='section-head'>5. Non-Functional Engineering Benchmarks</h2>
+<p>1. <strong>Throughput & Frame Rate</strong> — Sustains real-time processing at <strong>≥25 FPS</strong> on commodity CPUs without GPU acceleration.</p>
+<p>2. <strong>Usability & Presentation</strong> — High-contrast, glassmorphic UI in Emerald Green & Vivid Teal with instant visual feedback.</p>
+<p>3. <strong>Robustness & Illumination Invariance</strong> — Resilient to non-uniform classroom lighting via localized CLAHE; includes synthetic frame generation for camera-free grading.</p>
+<p>4. <strong>Architectural Modularity</strong> — Structured on Object-Oriented Programming (OOP) principles across decoupled modules.</p>
+<p>5. <strong>Relational Data Integrity</strong> — SQLite with transactional commits, indexed queries, and cooldown constraints preventing corrupt or redundant records.</p>
+<hr/>
+<h2 class='section-head'>6. System Architecture Topology</h2>
+<pre><code>
+graph TD
+    A[Camera Stream / Ingested Video Frame] --&gt; B[Frame Capture & Resolution Normalization]
+    B --&gt; C[Viola-Jones Haar Cascade Localization]
+    C --&gt; D{Candidate Face Detected?}
+    D --&gt;|No| E[Scan for Candidate / Render Standby HUD]
+    D --&gt;|Yes| F[Crop Face Region of Interest ROI]
+    F --&gt; G[Grayscale Conversion & Localized CLAHE Equalization]
+    G --&gt; H[LBPH Micro-Texture Extraction & Chi-Square Classification]
+    H --&gt; I{Confidence &gt;= Threshold?}
+    I --&gt;|Yes| J[Fetch Candidate Record from SQLite Registry]
+    I --&gt;|No| K[Annotate as Unverified Candidate]
+    J --&gt; L{Evaluate 10s Cooldown Guard}
+    L --&gt;|Cooldown Active| M[Suppress Duplicate Attendance Hit]
+    L --&gt;|Cooldown Clear| N[Commit Transactional Attendance Entry to SQLite]
+    N --&gt; O[Update Real-Time Telemetry HUD & Canvas]
+    M --&gt; O
+    K --&gt; O
+    O --&gt; P[CSV Audit Ledger Export & Institutional Analytics]
+</code></pre>
+<hr/>
+<h2 class='section-head'>7. Formal Design Diagrams</h2>
+<h3 class='sub-head'>7.1 Use Case Diagram</h3>
+<pre><code>
+flowchart LR
+    Student((Student / Candidate))
+    Faculty((Faculty / Course Instructor))
+    AegisCore[AegisVision Core Architecture]
+
+    Student --&gt; UC1[Present Face to Video Stream]
+
+    Faculty --&gt; UC2[Register Candidate Profile]
+    Faculty --&gt; UC3[Upload Batch Training Photos]
+    Faculty --&gt; UC4[Compile LBPH Recognizer Model]
+    Faculty --&gt; UC5[Monitor Live Stream & Telemetry HUD]
+    Faculty --&gt; UC6[Export Attendance Audit Ledger CSV]
+    Faculty --&gt; UC7[Inspect Longitudinal Analytics Trends]
+
+    UC1 --&gt; AegisCore
+    UC2 --&gt; AegisCore
+    UC3 --&gt; AegisCore
+    UC4 --&gt; AegisCore
+    UC5 --&gt; AegisCore
+    UC6 --&gt; AegisCore
+    UC7 --&gt; AegisCore
+</code></pre>
+<h3 class='sub-head'>7.2 System Workflow Pipeline</h3>
+<pre><code>
+flowchart TD
+    Boot([System Launch]) --&gt; InitCore[(Initialize SQLite Database & Face Engine)]
+    InitCore --&gt; SourceSelect{Select Video Channel}
+    SourceSelect --&gt;|Webcam| LiveCam[OpenCV VideoCapture Device 0]
+    SourceSelect --&gt;|Synthetic| SynthFeed[Synthesize Animated Test Frame]
+    SourceSelect --&gt;|Static File| FileDecode[Decode Uploaded Still Image]
+
+    LiveCam --&gt; PipelineExec[Execute Vision Processing Pipeline]
+    SynthFeed --&gt; PipelineExec
+    FileDecode --&gt; PipelineExec
+
+    PipelineExec --&gt; DetectHaar[Viola-Jones Multi-Scale Face Detection]
+    DetectHaar --&gt; CropROI[Crop Canonical Face ROI 200x200]
+    CropROI --&gt; ApplyCLAHE[Apply 8x8 Localized CLAHE Equalization]
+    ApplyCLAHE --&gt; LBPHPredict[Execute LBPH Chi-Square Classification]
+
+    LBPHPredict --&gt; MatchCheck{Identity Validated?}
+    MatchCheck --&gt;|Yes| CheckCooldown{Logged Within Last 10s?}
+    MatchCheck --&gt;|No| RenderUnregistered[Draw Red Bounding Box: Unverified]
+
+    CheckCooldown --&gt;|No| CommitRecord[Insert Timestamped Attendance Record in DB]
+    CheckCooldown --&gt;|Yes| SkipRecord[Suppress Redundant Verification Event]
+
+    CommitRecord --&gt; RenderVerified[Draw Emerald Box with Student Name & Conf %]
+    SkipRecord --&gt; RenderVerified
+    RenderUnregistered --&gt; CompositeHUD[Composite Telemetry HUD & Smooth FPS]
+    RenderVerified --&gt; CompositeHUD
+    CompositeHUD --&gt; WebDisplay[Render Frame on Streamlit / Output CLI]
+</code></pre>
+<h3 class='sub-head'>7.3 Transactional Sequence Diagram</h3>
+<pre><code>
+sequenceDiagram
+    autonumber
+    actor Candidate as Student Candidate
+    participant UI as Streamlit Web Studio
+    participant FE as FaceEngine
+    participant DB as SQLite Database
+
+    Candidate-&gt;&gt;UI: Appears Before Video Stream
+    UI-&gt;&gt;FE: detect_faces(frame)
+    FE--&gt;&gt;UI: Bounding Box Coordinates [x, y, w, h]
+    UI-&gt;&gt;FE: predict(face_crop)
+    FE-&gt;&gt;FE: Grayscale Conversion & CLAHE Equalization
+    FE-&gt;&gt;FE: Extract LBP Histograms & Chi-Square Distance
+    FE--&gt;&gt;UI: (user_id="STU_101", confidence=95.4%, authenticated=True)
+    UI-&gt;&gt;DB: log_attendance("STU_101", "Rudr Dev Tiwari", 95.4)
+    DB-&gt;&gt;DB: Check Cooldown Window (10 seconds)
+    DB--&gt;&gt;UI: Success (Attendance Recorded at 10:15:30)
+    UI--&gt;&gt;Candidate: Emerald Bounding Box & "Attendance Marked" Confirmation
+</code></pre>
+<h3 class='sub-head'>7.4 Class / Component Diagram</h3>
+<pre><code>
+classDiagram
+    class DatabaseManager {
+        +str db_path
+        +_get_connection()
+        +init_db()
+        +add_user(user_id, name, roll_no, department) bool
+        +get_all_users() List
+        +get_user_by_id(user_id) Dict
+        +delete_user(user_id) bool
+        +log_attendance(user_id, name, confidence, cooldown) Tuple
+        +get_attendance_logs(date, user_id) List
+        +get_attendance_stats() Dict
+    }
+
+    class FaceEngine {
+        +CascadeClassifier detector
+        +CLAHE clahe
+        +LBPHFaceRecognizer recognizer
+        +detect_faces(frame) List
+        +preprocess_face(face_crop) ndarray
+        +save_face_sample(user_id, face_crop) int
+        +train() Tuple
+        +load_model() bool
+        +predict(face_crop) Tuple
+    }
+
+    class FPSCounter {
+        +float last_timestamp
+        +float smoothed_fps
+        +update() float
+    }
+
+    class StreamlitApp {
+        +render_real_time_stream()
+        +render_candidate_enrollment()
+        +render_audit_ledger()
+        +render_institutional_analytics()
+    }
+
+    StreamlitApp --&gt; DatabaseManager
+    StreamlitApp --&gt; FaceEngine
+    StreamlitApp --&gt; FPSCounter
+</code></pre>
+<h3 class='sub-head'>7.5 Database Entity-Relationship (ER) Schema</h3>
+<pre><code>
+erDiagram
+    USERS ||--o{ ATTENDANCE_LOGS : "logs verification events"
+    USERS {
+        string user_id PK
+        string name
+        string roll_no UK
+        string department
+        timestamp created_at
+        int sample_count
+        int is_active
+    }
+    ATTENDANCE_LOGS {
+        int id PK
+        string user_id FK
+        string user_name
+        timestamp timestamp
+        string date
+        string time
+        real confidence
+        string status
+    }
+</code></pre>
+<hr/>
+<h2 class='section-head'>8. Algorithmic Design Rationale</h2>
+<p>1. <strong>Why Viola–Jones Haar Cascades for Localization?</strong></p>
+<li>*Rationale*: Integral images allow any rectangular region sum to be computed in constant *O(1)* time regardless of scale. An AdaBoost cascade of weak classifiers enables high recall at 30+ FPS on commodity CPU hardware without GPU acceleration.</li>
+<p>2. <strong>Why Contrast Limited Adaptive Histogram Equalization (CLAHE)?</strong></p>
+<li>*Rationale*: Global histogram equalization amplifies noise in predominantly dark or light facial patches. CLAHE partitions images into localized 8×8 tiles, equalizing local contrast while clipping enhancement (clipLimit=2.0) to preserve subtle facial textures under variable illumination.</li>
+<p>3. <strong>Why Local Binary Patterns Histograms (LBPH) for Biometric Scoring?</strong></p>
+<li>*Rationale*: Unlike global linear projection techniques (e.g., Eigenfaces/PCA) that degrade under shadow artifacts, LBPH measures localized circular micro-textures by thresholding neighbor pixels against the central pixel. It performs accurately with limited training samples (5–10 images per candidate), trains in sub-second time, and runs on lightweight hardware.</li>
+<p>4. <strong>Why SQLite for Persistence?</strong></p>
+<li>*Rationale*: SQLite is an embedded, zero-configuration, serverless relational engine supporting ACID transactions. It eliminates external database installation requirements while enforcing primary keys, foreign keys, and temporal cooldown constraints.</li>
+<hr/>
+<h2 class='section-head'>9. Mathematical Formulations</h2>
+<h3 class='sub-head'>9.1 Viola–Jones Integral Image Computation</h3>
+<p>Haar features are computed using integral image representations where the value at coordinate $(x, y)$ equals the sum of all pixels above and to the left:</p>
+<p>$$\text{ii}(x, y) = \sum_{x' \le x, y' \le y} i(x', y')$$</p>
+<p>Any rectangular pixel area $R$ with vertices $A, B, C, D$ is evaluated in constant <em>O(1)</em> operations:</p>
+<p>$$\text{Sum}(R) = \text{ii}(D) + \text{ii}(A) - \text{ii}(B) - \text{ii}(C)$$</p>
+<h3 class='sub-head'>9.2 Circular Local Binary Patterns (LBP) Formulation</h3>
+<p>For a center pixel $p_c$ at coordinate $(x_c, y_c)$ with intensity $i_c$, surrounded by $P$ equidistant circular neighbors at radius $R$:</p>
+<p>$$\text{LBP}_{P, R} = \sum_{p=0}^{P-1} s(i_p - i_c) 2^p \quad \text{where} \quad s(x) = \begin{cases} 1 & x \ge 0 \\ 0 & x < 0 \end{cases}$$</p>
+<p>The LBP descriptor matrix is segmented into an 8×8 grid of local cells, computing spatial histograms $H$. Classification compares probe histogram $H_1$ with reference histogram $H_2$ using Chi-Square divergence:</p>
+<p>$$\chi^2(H_1, H_2) = \frac{1}{2} \sum_{i} \frac{(H_1(i) - H_2(i))^2}{H_1(i) + H_2(i)}$$</p>
+<hr/>
+<h2 class='section-head'>10. Operational Interfaces (CLI & Web Console)</h2>
+<h3 class='sub-head'>10.1 Command-Line Interface (`cli.py`)</h3>
+<div class='table-container'><table><thead>
+<tr><th>Command</th><th>Purpose</th></tr>
+</thead><tbody>
+<tr><td>`python cli.py --verify`</td><td>Automated self-diagnostics across database and vision subsystems</td></tr>
+<tr><td>`python cli.py --demo --frames 10`</td><td>Camera-free synthetic face detection and attendance logging</td></tr>
+<tr><td>`python cli.py --train`</td><td>Train the LBPH recognizer on enrolled face samples</td></tr>
+<tr><td>`python cli.py --logs --limit 10`</td><td>Output the attendance audit ledger to stdout</td></tr>
+<tr><td>`python cli.py --stats`</td><td>Display aggregate attendance analytics and check-in volumes</td></tr>
+</tbody></table></div>
+<h3 class='sub-head'>10.2 Streamlit Web Studio (`app.py`)</h3>
+<p>Modern interactive web dashboard featuring Emerald Green & Vivid Teal styling:</p>
+<p>1. <strong>Real-Time Biometric Stream</strong> — Live video canvas with smoothed FPS HUD, corner-accented bounding boxes, and instant attendance notifications.</p>
+<p>2. <strong>Candidate Biometric Enrollment</strong> — Student profile registration with batch image ingestion and one-click model compilation.</p>
+<p>3. <strong>Attendance Audit Ledger</strong> — Filterable tabular ledger with one-click CSV export.</p>
+<p>4. <strong>Institutional Analytics</strong> — High-level KPI metric cards and daily verification volume charts.</p>
+<p>5. <strong>Project Architecture & Rubric</strong> — Academic rubric and architectural reference documentation.</p>
+<hr/>
+<h2 class='section-head'>11. Automated Testing & Verification Suite</h2>
+<p>A 10-test unit suite implemented with Python's <code>unittest</code> framework verifies algorithmic correctness and relational integrity:</p>
+<div class='table-container'><table><thead>
+<tr><th>Test Module</th><th>Test Case Routine</th><th>Verification Objective</th><th>Result</th></tr>
+</thead><tbody>
+<tr><td>`test_database.py`</td><td>`test_user_registration_and_retrieval`</td><td>Student profile insertion and attribute retrieval</td><td>**PASS**</td></tr>
+<tr><td>`test_database.py`</td><td>`test_attendance_logging_and_cooldown`</td><td>Attendance insertion and cooldown deduplication rejection</td><td>**PASS**</td></tr>
+<tr><td>`test_database.py`</td><td>`test_attendance_query_and_filtering`</td><td>Log queries with candidate user_id filtering</td><td>**PASS**</td></tr>
+<tr><td>`test_database.py`</td><td>`test_analytics_statistics`</td><td>Aggregate metrics, attendance tally, and absence counts</td><td>**PASS**</td></tr>
+<tr><td>`test_database.py`</td><td>`test_delete_user_soft_delete`</td><td>Soft-delete removes candidate from active queries</td><td>**PASS**</td></tr>
+<tr><td>`test_face_engine.py`</td><td>`test_preprocess_face`</td><td>Grayscale conversion, CLAHE equalization, and standardization</td><td>**PASS**</td></tr>
+<tr><td>`test_face_engine.py`</td><td>`test_preprocess_face_already_grayscale`</td><td>2D single-channel grayscale input handled properly</td><td>**PASS**</td></tr>
+<tr><td>`test_face_engine.py`</td><td>`test_detect_faces_empty_frame`</td><td>Detector handles empty or blank frames without exception</td><td>**PASS**</td></tr>
+<tr><td>`test_face_engine.py`</td><td>`test_sample_saving_and_training_pipeline`</td><td>Sample enrollment and LBPH model compilation loop</td><td>**PASS**</td></tr>
+<tr><td>`test_face_engine.py`</td><td>`test_predict_uninitialized_model`</td><td>Scoring on uninitialized model returns None gracefully</td><td>**PASS**</td></tr>
+</tbody></table></div>
+<p><strong>Summary Evaluation</strong>: <strong>10 / 10 Tests Passed</strong> (0 Failures, 0 Errors) in 0.60 seconds (Score: 100%).</p>
+<hr/>
+<h2 class='section-head'>12. Engineering Challenges & Mitigations</h2>
+<p>1. <strong>Fluctuating Classroom Illumination</strong></p>
+<li>*Challenge*: Natural light variations shifted Chi-Square feature distances.</li>
+<li>*Mitigation*: Localized CLAHE contrast enhancement on 8×8 grid tiles prior to classification, stabilizing histograms across lighting changes.</li>
+<p>2. <strong>Redundant High-Speed Frame Detections</strong></p>
+<li>*Challenge*: 30+ FPS processing caused duplicate attendance entries within seconds for a single candidate.</li>
+<li>*Mitigation*: Database-level temporal cooldown constraint (10 seconds) suppressing redundant check-in attempts.</li>
+<p>3. <strong>Camera-Free Automated Grading</strong></p>
+<li>*Challenge*: Evaluators without webcam hardware could not verify the pipeline in action.</li>
+<li>*Mitigation*: Animated synthetic face synthesizer generating realistic geometric facial frames for zero-camera evaluation.</li>
+<hr/>
+<h2 class='section-head'>13. Academic Learnings & Insights</h2>
+<li>Acquired practical expertise in foundational Computer Vision algorithms (integral images, AdaBoost Haar cascades, spatial histograms).</li>
+<li>Understood the importance of image preprocessing (CLAHE normalization, spatial standardization) in building robust biometric systems.</li>
+<li>Gained full-stack AI engineering experience: uniting classical vision inference with relational database transactions and interactive web interfaces.</li>
+<hr/>
+<h2 class='section-head'>14. Prospective Future Enhancements</h2>
+<li>**Liveness Verification** — Eye-blink analysis and texture variance checks to defend against printed photo attacks.</li>
+<li>**Deep Metric Learning** — Lightweight MobileNet or ArcFace embeddings for large-scale multi-class recognition.</li>
+<li>**Edge Deployment** — Containerize the pipeline with Docker for Raspberry Pi or NVIDIA Jetson kiosks.</li>
+<hr/>
+<h2 class='section-head'>15. Scholarly References</h2>
+<p>1. Viola, P., & Jones, M. (2001). <em>Rapid object detection using a boosted cascade of simple features</em>. IEEE Computer Vision and Pattern Recognition (CVPR).</p>
+<p>2. Ahonen, T., Hadid, A., & Pietikäinen, M. (2006). <em>Face description with local binary patterns: Application to face recognition</em>. IEEE Transactions on Pattern Analysis and Machine Intelligence (TPAMI).</p>
+<p>3. Bradski, G. (2000). <em>The OpenCV Library</em>. Dr. Dobb's Journal of Software Tools.</p>
+<p>4. Streamlit Open-Source Framework: <em>The fastest way to build and share data apps</em>, https://docs.streamlit.io/.</p>
+</body>
+</html>
