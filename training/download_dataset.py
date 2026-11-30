@@ -5,6 +5,8 @@ high-fidelity synthetic tabletop manipulation training data in YOLOv8 format.
 """
 
 import os
+os.environ["KMP_DUPLICATE_LIB_OK"] = "TRUE"
+
 import sys
 import argparse
 import yaml

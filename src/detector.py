@@ -79,6 +79,19 @@ class ObjectDetector:
         else:
             print("[DETECTOR] Warning: 'ultralytics' not installed. Install via requirements.txt.")
 
+    def load_weights(self, weights_path: Path) -> bool:
+        """Dynamically hot-swap detector model weights."""
+        if not ULTRALYTICS_AVAILABLE:
+            return False
+        try:
+            self.model = YOLO(str(weights_path))
+            self.backend = "ultralytics_pytorch"
+            print(f"[DETECTOR] Switched weights to: {weights_path}")
+            return True
+        except Exception as err:
+            print(f"[DETECTOR] Error loading weights {weights_path}: {err}")
+            return False
+
     def detect(
         self,
         frame: np.ndarray,

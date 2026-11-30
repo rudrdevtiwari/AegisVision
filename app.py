@@ -17,7 +17,13 @@ import plotly.graph_objects as go
 from PIL import Image
 from pathlib import Path
 
-from src.config import DEFAULT_INTRINSICS, DEFAULT_TARGET_CLASSES, OBJECT_METRIC_HEIGHTS
+from src.config import (
+    DEFAULT_INTRINSICS,
+    DEFAULT_TARGET_CLASSES,
+    OBJECT_METRIC_HEIGHTS,
+    DEFAULT_PYTORCH_WEIGHTS,
+    FALLBACK_PYTORCH_WEIGHTS,
+)
 from src.detector import ObjectDetector, Detection2D, ULTRALYTICS_AVAILABLE
 from src.depth_engine import DepthEngine, SpatialObject3D
 from src.spatial_tracker import SpatialTracker3D
@@ -191,16 +197,35 @@ if menu_choice == "📹 3D Perception & Tracking Studio":
                 "Static Image Ingestion",
             ]
         )
+
+        # Dynamic Model Weights Switcher
+        model_options = {
+            "Base YOLOv8 (80 COCO Classes: Phones, Cups, Bottles, Tools, etc.)": FALLBACK_PYTORCH_WEIGHTS,
+        }
+        if DEFAULT_PYTORCH_WEIGHTS.exists():
+            model_options["Fine-Tuned Robotic Model (weights/best.pt)"] = DEFAULT_PYTORCH_WEIGHTS
+
+        selected_model_name = st.selectbox("Perception Model Engine", list(model_options.keys()), index=0)
+        active_weights = model_options[selected_model_name]
+        if hasattr(detector, "active_weights_path") and detector.active_weights_path != active_weights:
+            detector.load_weights(active_weights)
+            detector.active_weights_path = active_weights
+        elif not hasattr(detector, "active_weights_path"):
+            detector.active_weights_path = active_weights
+
         engage_stream = st.toggle("Engage 3D Perception Pipeline", value=False)
         enable_kalman = st.checkbox("Enable 3D Kalman Filter Smoothing", value=True)
-        conf_slider = st.slider("Detection Confidence Cutoff", 0.20, 0.90, 0.40, 0.05)
+        conf_slider = st.slider("Detection Confidence Cutoff", 0.10, 0.90, 0.25, 0.05, help="Lower value increases sensitivity for webcams in low ambient lighting.")
 
-        target_categories = st.multiselect(
-            "Target Robotic Manipulation Classes",
-            options=DEFAULT_TARGET_CLASSES,
-            default=["bottle", "cup", "bowl", "box", "tool", "mouse", "apple"],
-        )
-        detector.target_classes = target_categories
+        detect_all = st.checkbox("Detect All Recognized Objects (Unfiltered)", value=True, help="When checked, any recognized desktop/manipulation item is localized in 3D.")
+
+        if not detect_all:
+            target_categories = st.multiselect(
+                "Target Robotic Manipulation Classes",
+                options=DEFAULT_TARGET_CLASSES,
+                default=["bottle", "cup", "bowl", "box", "tool", "mouse", "apple", "cell phone", "book", "scissors"],
+            )
+            detector.target_classes = target_categories
 
         st.divider()
         st.markdown("### 📡 ROS 2 Bridge Telemetry")
@@ -232,7 +257,11 @@ if menu_choice == "📹 3D Perception & Tracking Studio":
                             break
 
                         current_fps = fps_counter.update()
-                        dets_2d = detector.detect(live_frame, conf_threshold=conf_slider)
+                        dets_2d = detector.detect(
+                            live_frame,
+                            conf_threshold=conf_slider,
+                            filter_targets=not detect_all,
+                        )
                         spatial_objs = depth_engine.localize_detections(dets_2d)
 
                         if enable_kalman:
@@ -298,7 +327,11 @@ if menu_choice == "📹 3D Perception & Tracking Studio":
                 if cam_snap is not None:
                     parsed_mat = load_image_from_upload(cam_snap)
                     if parsed_mat is not None:
-                        dets_2d = detector.detect(parsed_mat, conf_threshold=conf_slider)
+                        dets_2d = detector.detect(
+                            parsed_mat,
+                            conf_threshold=conf_slider,
+                            filter_targets=not detect_all,
+                        )
                         spatial_objs = depth_engine.localize_detections(dets_2d)
 
                         for obj in spatial_objs:
@@ -329,7 +362,11 @@ if menu_choice == "📹 3D Perception & Tracking Studio":
                 if uploaded_scene is not None:
                     parsed_mat = load_image_from_upload(uploaded_scene)
                     if parsed_mat is not None:
-                        dets_2d = detector.detect(parsed_mat, conf_threshold=conf_slider)
+                        dets_2d = detector.detect(
+                            parsed_mat,
+                            conf_threshold=conf_slider,
+                            filter_targets=not detect_all,
+                        )
                         spatial_objs = depth_engine.localize_detections(dets_2d)
 
                         for obj in spatial_objs:
