@@ -107,6 +107,7 @@ class ObjectDetector:
         results = self.model.predict(
             source=frame,
             conf=conf_threshold,
+            iou=0.45,
             device=self.device,
             verbose=False,
             save=False,

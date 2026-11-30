@@ -207,10 +207,8 @@ if menu_choice == "📹 3D Perception & Tracking Studio":
 
         selected_model_name = st.selectbox("Perception Model Engine", list(model_options.keys()), index=0)
         active_weights = model_options[selected_model_name]
-        if hasattr(detector, "active_weights_path") and detector.active_weights_path != active_weights:
+        if not hasattr(detector, "active_weights_path") or detector.active_weights_path != active_weights:
             detector.load_weights(active_weights)
-            detector.active_weights_path = active_weights
-        elif not hasattr(detector, "active_weights_path"):
             detector.active_weights_path = active_weights
 
         engage_stream = st.toggle("Engage 3D Perception Pipeline", value=False)

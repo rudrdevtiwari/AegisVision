@@ -64,6 +64,7 @@ DEFAULT_INTRINSICS = CameraIntrinsics.load_from_json()
 
 # Known real-world physical metric heights (in meters) for tabletop manipulation objects
 OBJECT_METRIC_HEIGHTS: Dict[str, float] = {
+    "person": 1.70,
     "bottle": 0.22,
     "cup": 0.10,
     "bowl": 0.08,
@@ -78,6 +79,8 @@ OBJECT_METRIC_HEIGHTS: Dict[str, float] = {
     "keyboard": 0.14,
     "book": 0.24,
     "scissors": 0.15,
+    "chair": 0.90,
+    "backpack": 0.50,
 }
 DEFAULT_METRIC_HEIGHT = 0.12  # Fallback metric height
 
@@ -85,7 +88,9 @@ DEFAULT_METRIC_HEIGHT = 0.12  # Fallback metric height
 DEFAULT_TARGET_CLASSES = list(OBJECT_METRIC_HEIGHTS.keys())
 
 # Inference Model Paths
-DEFAULT_PYTORCH_WEIGHTS = WEIGHTS_DIR / "best.pt"
+PRIMARY_PYTORCH_WEIGHTS = BASE_DIR / "yolov8n.pt"
+DEFAULT_PYTORCH_WEIGHTS = BASE_DIR / "yolov8n.pt"
+FINETUNED_PYTORCH_WEIGHTS = WEIGHTS_DIR / "best.pt"
 FALLBACK_PYTORCH_WEIGHTS = BASE_DIR / "yolov8n.pt"
 DEFAULT_ONNX_WEIGHTS = WEIGHTS_DIR / "best.onnx"
 
