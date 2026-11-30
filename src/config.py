@@ -62,27 +62,50 @@ class CameraIntrinsics:
 # Default Camera Intrinsics Singleton
 DEFAULT_INTRINSICS = CameraIntrinsics.load_from_json()
 
-# Known real-world physical metric heights (in meters) for tabletop manipulation objects
+# Known real-world physical metric heights (in meters) for tabletop manipulation & safety tracking
 OBJECT_METRIC_HEIGHTS: Dict[str, float] = {
+    # 1. Human-Robot Interaction & Safety Zone Tracking
     "person": 1.70,
+
+    # 2. Robotic Tabletop Pick-and-Place Manipulation
     "bottle": 0.22,
     "cup": 0.10,
+    "wine glass": 0.18,
     "bowl": 0.08,
     "box": 0.15,
-    "tool": 0.18,
-    "apple": 0.08,
-    "mouse": 0.04,
     "can": 0.12,
     "clamp": 0.14,
     "gear": 0.06,
+    "tool": 0.18,
+
+    # 3. Cutlery, Kitchen & Food Handling (Service Robotics)
+    "fork": 0.18,
+    "knife": 0.20,
+    "spoon": 0.16,
+    "apple": 0.08,
+    "banana": 0.18,
+    "orange": 0.08,
+    "sandwich": 0.06,
+
+    # 4. Office, Workspace Electronics & Tool Manipulation
     "cell phone": 0.15,
+    "laptop": 0.22,
+    "mouse": 0.04,
     "keyboard": 0.14,
+    "remote": 0.16,
     "book": 0.24,
     "scissors": 0.15,
-    "chair": 0.90,
-    "backpack": 0.50,
+    "clock": 0.14,
+    "vase": 0.24,
+    "toothbrush": 0.16,
+
+    # 5. Environment & Obstacle Avoidance
+    "chair": 0.85,
+    "dining table": 0.75,
+    "backpack": 0.45,
+    "suitcase": 0.55,
 }
-DEFAULT_METRIC_HEIGHT = 0.12  # Fallback metric height
+DEFAULT_METRIC_HEIGHT = 0.12  # Fallback metric height for any unlisted object
 
 # Target manipulation classes for robotic pick-and-place
 DEFAULT_TARGET_CLASSES = list(OBJECT_METRIC_HEIGHTS.keys())

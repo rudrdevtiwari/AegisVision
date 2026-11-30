@@ -51,6 +51,20 @@ def load_image_from_upload(uploaded_file):
         return None
 
 
+def get_object_color(label: str):
+    """Assign semantic color coding based on robotics domain."""
+    l = label.lower()
+    if l == "person":
+        return (60, 220, 80)     # Vibrant Green: Operator & Human Safety Zone
+    elif l in ["bottle", "cup", "wine glass", "bowl", "can", "box", "fork", "knife", "spoon", "apple", "banana", "orange"]:
+        return (230, 180, 20)    # Teal/Cyan: Tabletop Manipulation Targets
+    elif l in ["cell phone", "laptop", "mouse", "keyboard", "book", "scissors", "remote"]:
+        return (240, 120, 20)    # Electric Blue: Workspace Electronics & Tools
+    elif l in ["chair", "dining table", "backpack", "suitcase"]:
+        return (180, 80, 240)    # Purple: Obstacle & Collision Avoidance
+    return (40, 140, 255)        # Orange: Industrial Parts & Other Objects
+
+
 def build_3d_spatial_plot(spatial_objects: list) -> go.Figure:
     """Construct an interactive 3D Cartesian point cloud visualization."""
     fig = go.Figure()
@@ -268,7 +282,14 @@ if menu_choice == "📹 3D Perception & Tracking Studio":
                             final_objs = spatial_objs
 
                         for obj in final_objs:
-                            draw_spatial_bbox(live_frame, obj.bbox_2d, obj.label, obj.confidence, obj.xyz)
+                            draw_spatial_bbox(
+                                live_frame,
+                                obj.bbox_2d,
+                                obj.label,
+                                obj.confidence,
+                                obj.xyz,
+                                color=get_object_color(obj.label),
+                            )
 
                         draw_header_hud(live_frame, "3D Robot Perception", current_fps)
                         ros_node.publish_objects(final_objs)
@@ -311,7 +332,14 @@ if menu_choice == "📹 3D Perception & Tracking Studio":
                     ]
 
                     for so in sim_objs:
-                        draw_spatial_bbox(sim_canvas, so.bbox_2d, so.label, so.confidence, so.xyz)
+                        draw_spatial_bbox(
+                            sim_canvas,
+                            so.bbox_2d,
+                            so.label,
+                            so.confidence,
+                            so.xyz,
+                            color=get_object_color(so.label),
+                        )
 
                     draw_header_hud(sim_canvas, "Synthetic Workstation Simulation", rate, mode_name="SIMULATION")
                     ros_node.publish_objects(sim_objs)
@@ -333,7 +361,14 @@ if menu_choice == "📹 3D Perception & Tracking Studio":
                         spatial_objs = depth_engine.localize_detections(dets_2d)
 
                         for obj in spatial_objs:
-                            draw_spatial_bbox(parsed_mat, obj.bbox_2d, obj.label, obj.confidence, obj.xyz)
+                            draw_spatial_bbox(
+                                parsed_mat,
+                                obj.bbox_2d,
+                                obj.label,
+                                obj.confidence,
+                                obj.xyz,
+                                color=get_object_color(obj.label),
+                            )
 
                         draw_header_hud(parsed_mat, "3D Snapshot Perception", None, mode_name="SNAPSHOT")
                         ros_node.publish_objects(spatial_objs)
@@ -368,7 +403,14 @@ if menu_choice == "📹 3D Perception & Tracking Studio":
                         spatial_objs = depth_engine.localize_detections(dets_2d)
 
                         for obj in spatial_objs:
-                            draw_spatial_bbox(parsed_mat, obj.bbox_2d, obj.label, obj.confidence, obj.xyz)
+                            draw_spatial_bbox(
+                                parsed_mat,
+                                obj.bbox_2d,
+                                obj.label,
+                                obj.confidence,
+                                obj.xyz,
+                                color=get_object_color(obj.label),
+                            )
 
                         draw_header_hud(parsed_mat, "Static Workspace Inspection", None, mode_name="STATIC")
                         ros_node.publish_objects(spatial_objs)
