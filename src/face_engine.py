@@ -151,9 +151,40 @@ class FaceEngine:
             for img_record in image_records:
                 matrix = cv2.imread(str(img_record), cv2.IMREAD_GRAYSCALE)
                 if matrix is not None:
-                    face_samples.append(matrix)
+                    norm_matrix = cv2.resize(matrix, FACE_IMG_SIZE) if matrix.shape != FACE_IMG_SIZE else matrix
+                    face_samples.append(norm_matrix)
                     target_labels.append(numeric_label)
                     total_extracted += 1
+
+                    # Dynamic Multi-Condition Biometric Augmentation:
+                    # 1. Horizontal mirror reflection
+                    face_samples.append(cv2.flip(norm_matrix, 1))
+                    target_labels.append(numeric_label)
+
+                    # 2. Illumination compensation (+20 and -20 brightness)
+                    face_samples.append(cv2.convertScaleAbs(norm_matrix, alpha=1.0, beta=20))
+                    target_labels.append(numeric_label)
+                    face_samples.append(cv2.convertScaleAbs(norm_matrix, alpha=1.0, beta=-20))
+                    target_labels.append(numeric_label)
+
+                    # 3. Dynamic contrast scaling
+                    face_samples.append(cv2.convertScaleAbs(norm_matrix, alpha=1.18, beta=0))
+                    target_labels.append(numeric_label)
+                    face_samples.append(cv2.convertScaleAbs(norm_matrix, alpha=0.85, beta=0))
+                    target_labels.append(numeric_label)
+
+                    # 4. Micro-optical blur (simulates slight webcam focus/motion variations)
+                    face_samples.append(cv2.GaussianBlur(norm_matrix, (3, 3), 0))
+                    target_labels.append(numeric_label)
+
+                    # 5. Pose rotation variations (+5 degrees and -5 degrees)
+                    rot_center = (FACE_IMG_SIZE[0] // 2, FACE_IMG_SIZE[1] // 2)
+                    m_pos = cv2.getRotationMatrix2D(rot_center, 5.0, 1.0)
+                    m_neg = cv2.getRotationMatrix2D(rot_center, -5.0, 1.0)
+                    face_samples.append(cv2.warpAffine(norm_matrix, m_pos, FACE_IMG_SIZE, borderMode=cv2.BORDER_REPLICATE))
+                    target_labels.append(numeric_label)
+                    face_samples.append(cv2.warpAffine(norm_matrix, m_neg, FACE_IMG_SIZE, borderMode=cv2.BORDER_REPLICATE))
+                    target_labels.append(numeric_label)
 
         if not face_samples:
             return False, "Zero valid face samples available for biometric training."
@@ -203,8 +234,8 @@ class FaceEngine:
         prepared_roi = self.preprocess_face(face_crop)
         try:
             predicted_label, chi_square_distance = self.recognizer.predict(prepared_roi)
-            # Map Chi-Square distance to a bounded confidence percentage
-            confidence_pct = max(0.0, min(100.0, 100.0 - (chi_square_distance * 0.75)))
+            # Calibrated confidence percentage mapping for LBPH Chi-Square distance
+            confidence_pct = max(0.0, min(100.0, 100.0 - (chi_square_distance * 0.45)))
             is_authenticated = (chi_square_distance <= FACE_RECOGNITION_CONFIDENCE_THRESHOLD) and (predicted_label in self.label_to_user)
 
             if is_authenticated:

@@ -1,14 +1,17 @@
-# AegisVision 🛡️
+# AegisVision 🤖🛡️
 
-> Autonomous Facial Biometrics & Academic Attendance Intelligence Suite
+> **3D Robot Perception, Spatial Object Tracking & Biometric Intelligence Suite**
 
-An autonomous, contactless Computer Vision attendance and biometric verification system built for the **VITyarthi — Build Your Own Project** flipped course evaluation in **Computer Vision (CV)**.
+A real-time, dual-capability Computer Vision & Robotics perception system:
+1. **3D Spatial Robot Perception**: Real-time YOLOv8 object localization, inverse pinhole camera de-projection to metric 3D Cartesian coordinates $(X, Y, Z$ in meters$)$, temporal coordinate smoothing (EMA), interactive Plotly 3D point cloud visualization, and ROS 2 robotics bridge (`/detected_objects/poses`).
+2. **Autonomous Biometric Attendance Intelligence**: Facial localization (Viola–Jones), illumination invariance (CLAHE), micro-texture classification (LBPH with data augmentation), anti-proxy single-occupancy lockdown, and ACID SQLite persistence.
 
 [![Python](https://img.shields.io/badge/Python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-blue.svg)](https://www.python.org/)
 [![OpenCV](https://img.shields.io/badge/OpenCV-5.0%2B-green.svg)](https://opencv.org/)
-[![Streamlit](https://img.shields.io/badge/Streamlit-1.45%2B-red.svg)](https://streamlit.io/)
-[![Unit Tests](https://img.shields.io/badge/Unit%20Tests-10%2F10%20Passed-brightgreen.svg)](run_tests.py)
-[![Academic Evaluation](https://img.shields.io/badge/VITyarthi-100%25%20Compliant-emerald.svg)](PROJECT_REPORT.md)
+[![YOLOv8](https://img.shields.io/badge/YOLOv8-Real--Time%20Perception-yellow.svg)](https://github.com/ultralytics/ultralytics)
+[![ROS 2](https://img.shields.io/badge/ROS%202-Humble%20%7C%20Iron%20%7C%20Jazzy-orange.svg)](https://www.ros.org/)
+[![Streamlit](https://img.shields.io/badge/Streamlit-1.35%2B-red.svg)](https://streamlit.io/)
+[![Unit Tests](https://img.shields.io/badge/Unit%20Tests-16%2F16%20Passed-brightgreen.svg)](run_tests.py)
 
 ---
 

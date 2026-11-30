@@ -23,7 +23,7 @@ CASCADE_MIN_NEIGHBORS = 5
 
 # Local Binary Patterns Histograms (LBPH) Configuration
 LBPH_MODEL_PATH = MODELS_DIR / "lbph_face_model.yml"
-FACE_RECOGNITION_CONFIDENCE_THRESHOLD = 75.0  # Chi-Square statistical distance upper bound
+FACE_RECOGNITION_CONFIDENCE_THRESHOLD = 70.0  # Chi-Square statistical distance upper bound (lower = stricter identity separation)
 MIN_FACE_SAMPLES = 5
 FACE_IMG_SIZE = (200, 200)
 

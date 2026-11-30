@@ -70,23 +70,25 @@ class DatabaseManager:
         self,
         user_id: str,
         name: str,
-        roll_no: str,
+        roll_no: str = "",
         department: str = "Computer Science & Engineering",
         sample_count: int = 0,
     ) -> bool:
         """Persist or update an enrolled student profile in the database."""
+        clean_roll = roll_no.strip() if (roll_no and roll_no.strip()) else None
         with self._get_connection() as conn:
             cursor = conn.cursor()
             try:
                 cursor.execute("""
-                    INSERT INTO users (user_id, name, roll_no, department, sample_count)
-                    VALUES (?, ?, ?, ?, ?)
+                    INSERT INTO users (user_id, name, roll_no, department, sample_count, is_active)
+                    VALUES (?, ?, ?, ?, ?, 1)
                     ON CONFLICT(user_id) DO UPDATE SET
                         name = excluded.name,
                         roll_no = excluded.roll_no,
                         department = excluded.department,
-                        sample_count = excluded.sample_count
-                """, (user_id.strip(), name.strip(), roll_no.strip(), department.strip(), sample_count))
+                        sample_count = excluded.sample_count,
+                        is_active = 1
+                """, (user_id.strip(), name.strip(), clean_roll, department.strip(), sample_count))
                 conn.commit()
                 return True
             except sqlite3.Error as sql_err:
@@ -123,6 +125,19 @@ class DatabaseManager:
             cursor.execute("UPDATE users SET is_active = 0 WHERE user_id = ?", (user_id.strip(),))
             conn.commit()
             return cursor.rowcount > 0
+
+    def clear_all_data(self) -> bool:
+        """Purge all user registrations and attendance logs from database."""
+        with self._get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("DELETE FROM attendance_logs")
+            cursor.execute("DELETE FROM users")
+            try:
+                cursor.execute("DELETE FROM sqlite_sequence WHERE name IN ('attendance_logs', 'users')")
+            except sqlite3.Error:
+                pass
+            conn.commit()
+            return True
 
     # -------------------------------------------------------------
     # Biometric Attendance Verification & Cooldown Guard
