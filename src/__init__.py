@@ -1,7 +1,7 @@
 """
-AegisVision: Autonomous Facial Biometrics & Academic Attendance Intelligence Suite
-Package Initialization
+SpatialVision: 3D Robot Perception & Spatial Tracking System.
 """
 
-__version__ = "1.0.0"
-__author__ = "Rudr Dev Tiwari"
+import os
+# Prevent duplicate OpenMP library collision on Windows Anaconda
+os.environ["KMP_DUPLICATE_LIB_OK"] = "TRUE"

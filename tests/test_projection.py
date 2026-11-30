@@ -1,0 +1,93 @@
+"""
+Unit Verification Test Suite for Pinhole De-Projection & Depth Extraction.
+Validates inverse projection equations, optical axis rays, and depth extraction.
+"""
+
+import unittest
+import numpy as np
+
+from src.config import CameraIntrinsics
+from src.depth_engine import DepthEngine, SpatialObject3D
+from src.detector import Detection2D
+
+
+class TestProjectionMath(unittest.TestCase):
+    """Test suite for mathematical projection equations."""
+
+    def setUp(self):
+        # Known calibrated camera: 600px focal length, 320x240 center
+        self.intrinsics = CameraIntrinsics(fx=600.0, fy=600.0, cx=320.0, cy=240.0, width=640, height=480)
+        self.engine = DepthEngine(intrinsics=self.intrinsics)
+
+    def test_optical_axis_center_projection(self):
+        """
+        When an object is detected exactly at the optical center (cx=320, cy=240),
+        its horizontal (X) and vertical (Y) offsets must be exactly 0.0 meters.
+        """
+        x, y, z = self.engine.deproject_pixel_to_3d(u=320.0, v=240.0, depth_z=1.5)
+        self.assertAlmostEqual(x, 0.0, places=4, msg="Central pixel must project to X=0")
+        self.assertAlmostEqual(y, 0.0, places=4, msg="Central pixel must project to Y=0")
+        self.assertAlmostEqual(z, 1.5, places=4, msg="Z depth must match input depth")
+
+    def test_horizontal_right_projection(self):
+        """
+        Pixel offset of +300 pixels to the right (u=620) at Z=1.0 meter:
+        X = ((620 - 320) * 1.0) / 600 = 300 / 600 = +0.50 meters.
+        """
+        x, y, z = self.engine.deproject_pixel_to_3d(u=620.0, v=240.0, depth_z=1.0)
+        self.assertAlmostEqual(x, 0.50, places=4)
+        self.assertAlmostEqual(y, 0.0, places=4)
+        self.assertAlmostEqual(z, 1.0, places=4)
+
+    def test_vertical_down_projection(self):
+        """
+        Pixel offset of +120 pixels downwards (v=360) at Z=2.0 meters:
+        Y = ((360 - 240) * 2.0) / 600 = 240 / 600 = +0.40 meters.
+        """
+        x, y, z = self.engine.deproject_pixel_to_3d(u=320.0, v=360.0, depth_z=2.0)
+        self.assertAlmostEqual(x, 0.0, places=4)
+        self.assertAlmostEqual(y, 0.40, places=4)
+        self.assertAlmostEqual(z, 2.0, places=4)
+
+    def test_monocular_pinhole_depth_heuristic(self):
+        """
+        Known bottle of height 0.22m subtending 200 pixels at fy=600:
+        Z = (600 * 0.22) / 200 = 132 / 200 = 0.66 meters.
+        """
+        est_z = self.engine.estimate_monocular_depth(label="bottle", bbox_height_px=200.0)
+        self.assertAlmostEqual(est_z, 0.66, places=2)
+
+    def test_rgbd_median_depth_extraction(self):
+        """
+        A depth map containing depth values around 850mm with noisy edges
+        must yield a clean median depth of 0.850 meters.
+        """
+        mock_depth = np.zeros((480, 640), dtype=np.uint16)
+        # Fill bounding box area with 850mm
+        mock_depth[100:300, 100:300] = 850
+        # Add boundary noise (zeros)
+        mock_depth[100:110, 100:300] = 0
+
+        depth_m = self.engine.extract_depth_from_map(bbox=(100, 100, 300, 300), depth_map=mock_depth)
+        self.assertIsNotNone(depth_m)
+        self.assertAlmostEqual(depth_m, 0.85, places=3)
+
+    def test_localize_detections_pipeline(self):
+        """Verify full conversion from 2D detections to 3D spatial objects."""
+        d2 = Detection2D(
+            label="cup",
+            class_id=41,
+            confidence=0.92,
+            bbox=(270, 200, 370, 300),
+            centroid=(320.0, 250.0),
+        )
+        spatial_list = self.engine.localize_detections([d2])
+        self.assertEqual(len(spatial_list), 1)
+        obj3d = spatial_list[0]
+        self.assertEqual(obj3d.label, "cup")
+        self.assertGreater(obj3d.z, 0.1)
+        self.assertGreater(obj3d.distance, 0.1)
+
+
+if __name__ == "__main__":
+    unittest.main()

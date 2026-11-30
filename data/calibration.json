@@ -1,0 +1,19 @@
+{
+  "camera_name": "Intel_RealSense_D435_RGBD",
+  "resolution": {
+    "width": 640,
+    "height": 480
+  },
+  "intrinsics": {
+    "fx": 615.24,
+    "fy": 615.31,
+    "cx": 320.12,
+    "cy": 240.45
+  },
+  "distortion": {
+    "model": "plumb_bob",
+    "coeffs": [0.0012, -0.0031, 0.0004, -0.0002, 0.0]
+  },
+  "depth_scale_meters": 0.001,
+  "optical_frame": "camera_color_optical_frame"
+}

@@ -1,17 +1,20 @@
 """
-Unified Academic Test Runner for AegisVision Biometric Intelligence Suite.
-Executes all unit test cases and prints a structured evaluation summary.
+Unified Verification Suite for SpatialVision: 3D Robot Perception & Tracking Engine.
+Discovers and executes all mathematical, kinematic projection, and tracking test cases.
 """
 
 import sys
+import os
 import unittest
 import time
 
+os.environ["KMP_DUPLICATE_LIB_OK"] = "TRUE"
+
 
 def run_all_tests():
-    print("=" * 72)
-    print("  AEGISVISION BIOMETRIC INTELLIGENCE SUITE - ACADEMIC VERIFICATION")
-    print("=" * 72)
+    print("=" * 76)
+    print("  SPATIALVISION: 3D ROBOT PERCEPTION & SPATIAL TRACKING - VERIFICATION SUITE")
+    print("=" * 76)
     start_time = time.time()
 
     suite_loader = unittest.TestLoader()
@@ -23,16 +26,16 @@ def run_all_tests():
     duration = time.time() - start_time
     passed_count = execution_result.testsRun - len(execution_result.failures) - len(execution_result.errors)
 
-    print("-" * 72)
+    print("-" * 76)
     print(f"Total Verification Tests : {execution_result.testsRun}")
     print(f"Successfully Passed      : {passed_count}")
     print(f"Failures Encountered     : {len(execution_result.failures)}")
     print(f"Exceptions / Errors      : {len(execution_result.errors)}")
     print(f"Execution Duration       : {duration:.2f} seconds")
-    print("=" * 72)
+    print("=" * 76)
 
     if execution_result.wasSuccessful():
-        print(">> ALL VERIFICATION BENCHMARKS PASSED SUCCESSFULLY! (Score: 100%) <<")
+        print(">> ALL ROBOTICS PERCEPTION BENCHMARKS PASSED SUCCESSFULLY! (Score: 100%) <<")
         return 0
     else:
         print(">> TEST SUITE DETECTED FAILURES. PLEASE REVIEW LOGS. <<")
