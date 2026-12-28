@@ -126,6 +126,25 @@ class TestDetectorAndTracker(unittest.TestCase):
         self.assertTrue(safety["active"])
         self.assertLess(safety["distance_m"], 0.80)
 
+    def test_yolo_world_custom_classes_update(self):
+        """Verify open-vocabulary YOLO-World custom text prompt updates."""
+        class MockWorldModel:
+            def __init__(self):
+                self.applied = []
+            def set_classes(self, classes):
+                self.applied = list(classes)
+
+        det = ObjectDetector.__new__(ObjectDetector)
+        det.is_world_model = True
+        det.model = MockWorldModel()
+        det.custom_prompts = []
+        det.target_classes = []
+
+        ok = det.set_custom_classes(["Protein Shaker", "  steel bottle ", ""])
+        self.assertTrue(ok)
+        self.assertEqual(det.custom_prompts, ["protein shaker", "steel bottle"])
+        self.assertEqual(det.model.applied, ["protein shaker", "steel bottle"])
+
 
 if __name__ == "__main__":
     unittest.main()

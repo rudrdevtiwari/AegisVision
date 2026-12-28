@@ -15,13 +15,15 @@ from src.config import (
     FALLBACK_PYTORCH_WEIGHTS,
     DEFAULT_ONNX_WEIGHTS,
     DEFAULT_TARGET_CLASSES,
+    DEFAULT_WORLD_PROMPTS,
 )
 
 try:
-    from ultralytics import YOLO
+    from ultralytics import YOLO, YOLOWorld
     ULTRALYTICS_AVAILABLE = True
 except ImportError:
     YOLO = None
+    YOLOWorld = None
     ULTRALYTICS_AVAILABLE = False
 
 
@@ -60,6 +62,8 @@ class ObjectDetector:
         self.target_classes = target_classes or DEFAULT_TARGET_CLASSES
         self.model = None
         self.backend = "none"
+        self.is_world_model = False
+        self.custom_prompts: List[str] = list(DEFAULT_WORLD_PROMPTS)
         self.active_weights_path: Optional[Path] = None
 
         # Resolve weights hierarchy: explicit path -> optional ONNX -> default PyTorch -> fallback
@@ -81,20 +85,55 @@ class ObjectDetector:
             print("[DETECTOR] Warning: 'ultralytics' not installed. Install via requirements.txt.")
 
     def load_weights(self, weights_path: Path) -> bool:
-        """Dynamically hot-swap detector model weights (.pt or .onnx)."""
+        """Dynamically hot-swap detector model weights (.pt, .onnx, or YOLO-World)."""
         if not ULTRALYTICS_AVAILABLE:
             return False
         try:
             weights_path = Path(weights_path)
+            name_lower = weights_path.name.lower()
             is_onnx = weights_path.suffix.lower() == ".onnx"
-            self.model = YOLO(str(weights_path), task="detect") if is_onnx else YOLO(str(weights_path))
-            self.backend = "onnx_runtime" if is_onnx else "ultralytics_pytorch"
+            is_world = "world" in name_lower and YOLOWorld is not None
+
+            # Use bare filename if not yet downloaded locally so Ultralytics auto-fetches it
+            model_arg = str(weights_path) if weights_path.exists() else weights_path.name
+
+            if is_world:
+                self.model = YOLOWorld(model_arg)
+                self.backend = "yolo_world"
+                self.is_world_model = True
+                self.set_custom_classes(self.custom_prompts)
+            elif is_onnx:
+                self.model = YOLO(model_arg, task="detect")
+                self.backend = "onnx_runtime"
+                self.is_world_model = False
+            else:
+                self.model = YOLO(model_arg)
+                self.backend = "ultralytics_pytorch"
+                self.is_world_model = False
+
             self.active_weights_path = weights_path
-            print(f"[DETECTOR] Initialized YOLOv8 perception engine ({weights_path}) [{self.backend}]")
+            print(f"[DETECTOR] Initialized YOLOv8 perception engine ({model_arg}) [{self.backend}]")
             return True
         except Exception as err:
             print(f"[DETECTOR] Error loading weights {weights_path}: {err}")
             return False
+
+    def set_custom_classes(self, classes: List[str]) -> bool:
+        """Update open-vocabulary text prompts when using YOLO-World."""
+        cleaned = [c.strip().lower() for c in classes if c and c.strip()]
+        if not cleaned:
+            return False
+        self.custom_prompts = cleaned
+        if self.is_world_model and self.model is not None and hasattr(self.model, "set_classes"):
+            try:
+                self.model.set_classes(cleaned)
+                self.target_classes = cleaned
+                print(f"[DETECTOR] YOLO-World custom classes updated ({len(cleaned)}): {cleaned}")
+                return True
+            except Exception as err:
+                print(f"[DETECTOR] Error setting YOLO-World classes: {err}")
+                return False
+        return False
 
     def detect(
         self,

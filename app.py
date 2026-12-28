@@ -20,8 +20,11 @@ from pathlib import Path
 from src.config import (
     DEFAULT_INTRINSICS,
     DEFAULT_TARGET_CLASSES,
+    DEFAULT_WORLD_PROMPTS,
     OBJECT_METRIC_HEIGHTS,
     DEFAULT_PYTORCH_WEIGHTS,
+    YOLOV8S_WEIGHTS,
+    YOLOWORLD_WEIGHTS,
     FINETUNED_PYTORCH_WEIGHTS,
     FALLBACK_PYTORCH_WEIGHTS,
     DEFAULT_ONNX_WEIGHTS,
@@ -59,7 +62,7 @@ def get_object_color(label: str):
     l = label.lower()
     if l == "person":
         return (60, 220, 80)     # Vibrant Green: Operator & Human Safety Zone
-    elif l in ["bottle", "cup", "wine glass", "bowl", "can", "box", "fork", "knife", "spoon", "apple", "banana", "orange"]:
+    elif l in ["bottle", "water bottle", "steel bottle", "shaker", "protein shaker", "cup", "wine glass", "bowl", "can", "box", "fork", "knife", "spoon", "apple", "banana", "orange"]:
         return (230, 180, 20)    # Teal/Cyan: Tabletop Manipulation Targets
     elif l in ["cell phone", "laptop", "mouse", "keyboard", "book", "scissors", "remote"]:
         return (240, 120, 20)    # Electric Blue: Workspace Electronics & Tools
@@ -218,7 +221,9 @@ if menu_choice == "📹 3D Perception & Tracking Studio":
 
         # Dynamic Model Weights Switcher
         model_options = {
-            "Base YOLOv8 (80 COCO Classes: Phones, Cups, Bottles, Tools, etc.)": FALLBACK_PYTORCH_WEIGHTS,
+            "Base YOLOv8n Fast (80 COCO Classes)": FALLBACK_PYTORCH_WEIGHTS,
+            "YOLOv8s High-Accuracy (80 COCO Classes, ~45 mAP)": YOLOV8S_WEIGHTS,
+            "YOLO-World v2 Open-Vocabulary (Custom Text Prompts)": YOLOWORLD_WEIGHTS,
         }
         if FINETUNED_PYTORCH_WEIGHTS.exists():
             model_options["Fine-Tuned Robotic Model (weights/best.pt)"] = FINETUNED_PYTORCH_WEIGHTS
@@ -228,8 +233,20 @@ if menu_choice == "📹 3D Perception & Tracking Studio":
         selected_model_name = st.selectbox("Perception Model Engine", list(model_options.keys()), index=0)
         active_weights = model_options[selected_model_name]
         if not hasattr(detector, "active_weights_path") or detector.active_weights_path != active_weights:
-            detector.load_weights(active_weights)
-            detector.active_weights_path = active_weights
+            with st.spinner(f"Loading {selected_model_name}..."):
+                detector.load_weights(active_weights)
+                detector.active_weights_path = active_weights
+
+        # Open-Vocabulary Custom Text Prompts UI when YOLO-World is active
+        if getattr(detector, "is_world_model", False):
+            prompt_str = st.text_input(
+                "YOLO-World Custom Objects (comma-separated)",
+                value=", ".join(detector.custom_prompts or DEFAULT_WORLD_PROMPTS),
+                help="Type any object names (e.g. protein shaker, steel bottle, charger, keys).",
+            )
+            parsed_prompts = [p.strip().lower() for p in prompt_str.split(",") if p.strip()]
+            if parsed_prompts and parsed_prompts != detector.custom_prompts:
+                detector.set_custom_classes(parsed_prompts)
 
         engage_stream = st.toggle("Engage 3D Perception Pipeline", value=False)
         enable_kalman = st.checkbox("Enable 3D Kalman Filter Smoothing", value=True)

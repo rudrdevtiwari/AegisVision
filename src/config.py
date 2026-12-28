@@ -86,6 +86,10 @@ OBJECT_METRIC_HEIGHTS: Dict[str, float] = {
 
     # 2. Robotic Tabletop Pick-and-Place Manipulation
     "bottle": 0.22,
+    "water bottle": 0.22,
+    "steel bottle": 0.22,
+    "shaker": 0.22,
+    "protein shaker": 0.22,
     "cup": 0.10,
     "wine glass": 0.18,
     "bowl": 0.08,
@@ -106,6 +110,8 @@ OBJECT_METRIC_HEIGHTS: Dict[str, float] = {
 
     # 4. Office, Workspace Electronics & Tool Manipulation
     "cell phone": 0.15,
+    "charger": 0.08,
+    "screwdriver": 0.18,
     "laptop": 0.22,
     "mouse": 0.04,
     "keyboard": 0.14,
@@ -134,9 +140,26 @@ HUMAN_SAFETY_DISTANCE_M = 0.80  # Trigger safety slowdown/stop if a human is clo
 # Inference Model Paths
 PRIMARY_PYTORCH_WEIGHTS = BASE_DIR / "yolov8n.pt"
 DEFAULT_PYTORCH_WEIGHTS = BASE_DIR / "yolov8n.pt"
+YOLOV8S_WEIGHTS = BASE_DIR / "yolov8s.pt"
+YOLOWORLD_WEIGHTS = BASE_DIR / "yolov8s-worldv2.pt"
 FINETUNED_PYTORCH_WEIGHTS = WEIGHTS_DIR / "best.pt"
 FALLBACK_PYTORCH_WEIGHTS = BASE_DIR / "yolov8n.pt"
 DEFAULT_ONNX_WEIGHTS = WEIGHTS_DIR / "best.onnx"
+
+# Default Open-Vocabulary Prompts for YOLO-World v2
+DEFAULT_WORLD_PROMPTS = [
+    "person",
+    "protein shaker",
+    "bottle",
+    "cup",
+    "cell phone",
+    "mouse",
+    "keyboard",
+    "book",
+    "charger",
+    "scissors",
+    "box",
+]
 
 # 3D Kalman Filter Tuning Hyperparameters
 KALMAN_PROCESS_NOISE = 1e-3     # Q: Accelerations & internal state uncertainty
