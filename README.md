@@ -163,6 +163,20 @@ Click the badge below to train **YOLOv8s** for 50 epochs with `fp16` mixed preci
 
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/rudrdevtiwari/AegisVision/blob/main/training/train_colab.ipynb)
 
+### 4. Verified Training Metrics & CPU Runtime Benchmarks
+
+| Metric | Value (`weights/metrics.json`) |
+| :--- | ---: |
+| **mAP@50** | **57.82%** |
+| **mAP@50-95** | **50.53%** |
+| **Precision** | **47.60%** |
+| **Recall** | **51.68%** |
+
+| Runtime Engine (YOLOv8s, 640×480, Intel Core i7 CPU) | Avg Latency | Throughput | Speedup |
+| :--- | ---: | ---: | ---: |
+| PyTorch (`weights/best.pt`) | 134.4 ms | 7.4 FPS | 1.00× |
+| **ONNX Runtime (`weights/best.onnx`, Opset 17)** | **111.0 ms** | **9.0 FPS** | **1.21×** |
+
 ---
 
 ## 💻 Quick Start & Usage
