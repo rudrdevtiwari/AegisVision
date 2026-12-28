@@ -116,20 +116,29 @@ class SpatialTracker3D:
             if (now - t_info["last_seen"]) > self.max_age_s:
                 del self.tracks[track_id]
 
-        smoothed_objects: List[SpatialObject3D] = []
-
-        # 2. Measurement association (Gated nearest neighbor)
-        for raw_obj in raw_spatial_objects:
-            best_track_key = None
-            best_dist = float("inf")
-
+        # 2. Measurement association (1-to-1 gated nearest neighbor)
+        candidate_pairs: List[Tuple[float, int, str]] = []
+        for det_idx, raw_obj in enumerate(raw_spatial_objects):
             for track_key, t_info in self.tracks.items():
                 if t_info["label"] == raw_obj.label:
                     pred_pos = t_info["filter"].position
                     dist = float(np.linalg.norm(np.array(pred_pos) - np.array(raw_obj.xyz)))
-                    if dist < self.gate_m and dist < best_dist:
-                        best_dist = dist
-                        best_track_key = track_key
+                    if dist < self.gate_m:
+                        candidate_pairs.append((dist, det_idx, track_key))
+
+        # Assign closest pairs first, enforcing strict 1-to-1 track matching
+        candidate_pairs.sort(key=lambda item: item[0])
+        matched_det_to_track: Dict[int, str] = {}
+        used_tracks = set()
+
+        for _, det_idx, track_key in candidate_pairs:
+            if det_idx not in matched_det_to_track and track_key not in used_tracks:
+                matched_det_to_track[det_idx] = track_key
+                used_tracks.add(track_key)
+
+        smoothed_objects: List[SpatialObject3D] = []
+        for det_idx, raw_obj in enumerate(raw_spatial_objects):
+            best_track_key = matched_det_to_track.get(det_idx)
 
             if best_track_key is not None:
                 # Update existing track
@@ -138,8 +147,8 @@ class SpatialTracker3D:
                 self.tracks[best_track_key]["last_seen"] = now
                 sx, sy, sz = kf.position
             else:
-                # Initialize new track anchor
-                new_key = f"{raw_obj.label}_{len(self.tracks) + 1}_{int(now*100)%1000}"
+                # Initialize new unique track anchor
+                new_key = f"{raw_obj.label}_{len(self.tracks) + 1}_{det_idx}_{int(now*1000)%10000}"
                 kf = KalmanFilter3D(raw_obj.xyz)
                 self.tracks[new_key] = {
                     "filter": kf,

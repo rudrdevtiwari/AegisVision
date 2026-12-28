@@ -55,9 +55,11 @@ class DepthEngine:
         u: float,
         v: float,
         depth_z: float,
+        frame_shape: Optional[Tuple[int, int]] = None,
     ) -> Tuple[float, float, float]:
         """
         Inverse pinhole projection from image coordinates (u, v) and depth Z to (X, Y, Z) in meters.
+        Automatically scales camera intrinsics when frame_shape=(height, width) differs from calibration.
         X = ((u - cx) * Z) / fx
         Y = ((v - cy) * Z) / fy
         Z = Z
@@ -65,20 +67,52 @@ class DepthEngine:
         if depth_z <= 0.0:
             return (0.0, 0.0, 0.0)
 
-        x_m = ((u - self.intrinsics.cx) * depth_z) / self.intrinsics.fx
-        y_m = ((v - self.intrinsics.cy) * depth_z) / self.intrinsics.fy
+        intrin = (
+            self.intrinsics.scaled_to(frame_shape[1], frame_shape[0])
+            if frame_shape is not None
+            else self.intrinsics
+        )
+
+        x_m = ((u - intrin.cx) * depth_z) / intrin.fx
+        y_m = ((v - intrin.cy) * depth_z) / intrin.fy
         return (float(x_m), float(y_m), float(depth_z))
 
-    def estimate_monocular_depth(self, label: str, bbox_height_px: float) -> float:
+    def estimate_monocular_depth(
+        self,
+        label: str,
+        bbox_height_px: float,
+        frame_shape: Optional[Tuple[int, int]] = None,
+        bbox: Optional[Tuple[int, int, int, int]] = None,
+    ) -> float:
         """
         Pinhole metric size prior depth estimation for standard webcams:
         Z = (fy * H_real) / h_pixels
+        Accounts for frame resolution scaling and partial upper-body framing for seated humans.
         """
         if bbox_height_px <= 0:
             return 1.0
 
-        real_height_m = OBJECT_METRIC_HEIGHTS.get(label.lower(), DEFAULT_METRIC_HEIGHT)
-        estimated_z = (self.intrinsics.fy * real_height_m) / bbox_height_px
+        intrin = (
+            self.intrinsics.scaled_to(frame_shape[1], frame_shape[0])
+            if frame_shape is not None
+            else self.intrinsics
+        )
+
+        label_lower = label.lower()
+        real_height_m = OBJECT_METRIC_HEIGHTS.get(label_lower, DEFAULT_METRIC_HEIGHT)
+
+        # Seated / upper-body human heuristic: if person box touches bottom edge or is wide,
+        # use torso+head prior (~0.55m) instead of full standing height (1.70m).
+        if label_lower == "person" and bbox is not None:
+            x1, y1, x2, y2 = bbox
+            bw = max(1, x2 - x1)
+            bh = max(1, y2 - y1)
+            aspect_ratio = bh / float(bw)
+            touches_bottom = frame_shape is not None and y2 >= int(frame_shape[0] * 0.92)
+            if touches_bottom or aspect_ratio < 1.8:
+                real_height_m = 0.55
+
+        estimated_z = (intrin.fy * real_height_m) / bbox_height_px
         return float(np.clip(estimated_z, 0.15, 6.0))
 
     def extract_depth_from_map(
@@ -124,11 +158,15 @@ class DepthEngine:
         self,
         detections_2d: List[Detection2D],
         depth_map: Optional[np.ndarray] = None,
+        frame_shape: Optional[Tuple[int, int]] = None,
     ) -> List[SpatialObject3D]:
         """
         Convert a list of 2D optical detections into metric 3D spatial objects.
         """
         spatial_objects: List[SpatialObject3D] = []
+
+        if frame_shape is None and depth_map is not None and depth_map.size > 0:
+            frame_shape = (depth_map.shape[0], depth_map.shape[1])
 
         for d2 in detections_2d:
             depth_z = None
@@ -142,10 +180,20 @@ class DepthEngine:
 
             # 2. Fallback to geometric perspective prior
             if depth_z is None:
-                depth_z = self.estimate_monocular_depth(d2.label, float(d2.height))
+                depth_z = self.estimate_monocular_depth(
+                    d2.label,
+                    float(d2.height),
+                    frame_shape=frame_shape,
+                    bbox=d2.bbox,
+                )
 
             # 3. 3D Pinhole De-projection
-            x_m, y_m, z_m = self.deproject_pixel_to_3d(d2.centroid[0], d2.centroid[1], depth_z)
+            x_m, y_m, z_m = self.deproject_pixel_to_3d(
+                d2.centroid[0],
+                d2.centroid[1],
+                depth_z,
+                frame_shape=frame_shape,
+            )
 
             spatial_objects.append(
                 SpatialObject3D(

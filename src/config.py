@@ -35,6 +35,23 @@ class CameraIntrinsics:
     depth_scale: float = 0.001  # Converts raw uint16 mm to meters
     optical_frame_id: str = "camera_color_optical_frame"
 
+    def scaled_to(self, frame_width: int, frame_height: int) -> "CameraIntrinsics":
+        """Return intrinsics scaled proportionally to the actual input frame resolution."""
+        if frame_width <= 0 or frame_height <= 0 or (frame_width == self.width and frame_height == self.height):
+            return self
+        sx = frame_width / float(self.width)
+        sy = frame_height / float(self.height)
+        return CameraIntrinsics(
+            fx=self.fx * sx,
+            fy=self.fy * sy,
+            cx=self.cx * sx,
+            cy=self.cy * sy,
+            width=frame_width,
+            height=frame_height,
+            depth_scale=self.depth_scale,
+            optical_frame_id=self.optical_frame_id,
+        )
+
     @classmethod
     def load_from_json(cls, file_path: Path = CALIBRATION_FILE) -> "CameraIntrinsics":
         """Deserialize intrinsic calibration matrix from JSON file."""
@@ -109,6 +126,10 @@ DEFAULT_METRIC_HEIGHT = 0.12  # Fallback metric height for any unlisted object
 
 # Target manipulation classes for robotic pick-and-place
 DEFAULT_TARGET_CLASSES = list(OBJECT_METRIC_HEIGHTS.keys())
+
+# Safety & Manipulation Policy
+NON_PICKABLE_CLASSES = {"person", "chair", "dining table", "couch", "bed"}
+HUMAN_SAFETY_DISTANCE_M = 0.80  # Trigger safety slowdown/stop if a human is closer than 0.80m
 
 # Inference Model Paths
 PRIMARY_PYTORCH_WEIGHTS = BASE_DIR / "yolov8n.pt"

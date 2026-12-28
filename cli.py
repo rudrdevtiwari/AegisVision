@@ -135,8 +135,8 @@ def run_camera(detector: ObjectDetector, depth_engine: DepthEngine, tracker: Spa
             # 1. Detect 2D targets
             detections_2d = detector.detect(frame, conf_threshold=0.40)
 
-            # 2. De-project to metric 3D coordinates
-            spatial_objects = depth_engine.localize_detections(detections_2d)
+            # 2. De-project to metric 3D coordinates (resolution-aware intrinsics)
+            spatial_objects = depth_engine.localize_detections(detections_2d, frame_shape=frame.shape[:2])
 
             # 3. Apply 3D Kalman Filter
             smoothed_objects = tracker.track(spatial_objects)

@@ -19,7 +19,7 @@ except ImportError:
     Node = object
 
 from src.depth_engine import SpatialObject3D
-from src.config import DEFAULT_INTRINSICS
+from src.config import DEFAULT_INTRINSICS, NON_PICKABLE_CLASSES, HUMAN_SAFETY_DISTANCE_M
 
 
 class SpatialPerceptionNode:
@@ -46,6 +46,8 @@ class SpatialPerceptionNode:
         self.pose_array_pub = None
         self.primary_pose_pub = None
         self._cached_telemetry: List[Dict[str, Any]] = []
+        self._primary_pick_target: Optional[SpatialObject3D] = None
+        self._human_safety_alert: Optional[Dict[str, Any]] = None
 
         if self.ros2_enabled:
             try:
@@ -87,23 +89,51 @@ class SpatialPerceptionNode:
                 "z": obj.z,
                 "distance": obj.distance,
                 "depth_source": obj.depth_source,
+                "pickable": obj.label.lower() not in NON_PICKABLE_CLASSES,
                 "frame_id": target_frame,
                 "timestamp": now,
             }
             for obj in spatial_objects
         ]
 
+        # Evaluate Human Safety Zone (exclude humans from pickable targets)
+        humans_in_zone = [
+            obj for obj in spatial_objects
+            if obj.label.lower() == "person" and obj.distance < HUMAN_SAFETY_DISTANCE_M
+        ]
+        if humans_in_zone:
+            nearest_human = min(humans_in_zone, key=lambda o: o.distance)
+            self._human_safety_alert = {
+                "active": True,
+                "distance_m": round(nearest_human.distance, 3),
+                "xyz": nearest_human.xyz,
+                "threshold_m": HUMAN_SAFETY_DISTANCE_M,
+            }
+        else:
+            self._human_safety_alert = None
+
+        # Select primary manipulation target (only pickable objects, never humans/furniture)
+        pickable_objects = [
+            obj for obj in spatial_objects
+            if obj.label.lower() not in NON_PICKABLE_CLASSES
+        ]
+        self._primary_pick_target = (
+            max(pickable_objects, key=lambda o: o.confidence)
+            if pickable_objects
+            else None
+        )
+
         if not self.is_active() or not spatial_objects:
             return False
 
         try:
-            # 1. Publish PoseArray on /detected_objects/poses
+            # 1. Publish PoseArray on /detected_objects/poses (pickable objects only)
             pose_array = PoseArray()
             pose_array.header = Header()
             pose_array.header.stamp = self.node.get_clock().now().to_msg()
             pose_array.header.frame_id = target_frame
 
-            for obj in spatial_objects:
+            for obj in pickable_objects:
                 pose = Pose()
                 pose.position = Point(x=float(obj.x), y=float(obj.y), z=float(obj.z))
                 # Default identity orientation
@@ -112,13 +142,14 @@ class SpatialPerceptionNode:
 
             self.pose_array_pub.publish(pose_array)
 
-            # 2. Publish primary (nearest / highest confidence) object on /detected_objects/primary_pose
-            primary = max(spatial_objects, key=lambda o: o.confidence)
-            primary_msg = PoseStamped()
-            primary_msg.header = pose_array.header
-            primary_msg.pose.position = Point(x=float(primary.x), y=float(primary.y), z=float(primary.z))
-            primary_msg.pose.orientation = Quaternion(x=0.0, y=0.0, z=0.0, w=1.0)
-            self.primary_pose_pub.publish(primary_msg)
+            # 2. Publish primary pickable object on /detected_objects/primary_pose (skip if safety alert active)
+            if self._primary_pick_target is not None and self._human_safety_alert is None:
+                primary = self._primary_pick_target
+                primary_msg = PoseStamped()
+                primary_msg.header = pose_array.header
+                primary_msg.pose.position = Point(x=float(primary.x), y=float(primary.y), z=float(primary.z))
+                primary_msg.pose.orientation = Quaternion(x=0.0, y=0.0, z=0.0, w=1.0)
+                self.primary_pose_pub.publish(primary_msg)
 
             rclpy.spin_once(self.node, timeout_sec=0.0)
             return True
@@ -130,6 +161,14 @@ class SpatialPerceptionNode:
     def get_latest_telemetry(self) -> List[Dict[str, Any]]:
         """Fetch latest telemetry snapshot."""
         return self._cached_telemetry
+
+    def get_primary_target(self) -> Optional[SpatialObject3D]:
+        """Return the highest-confidence pickable manipulation target (never a person)."""
+        return self._primary_pick_target
+
+    def get_safety_status(self) -> Optional[Dict[str, Any]]:
+        """Return active human safety zone alert if an operator is within HUMAN_SAFETY_DISTANCE_M."""
+        return self._human_safety_alert
 
     def shutdown(self):
         """Cleanly shutdown node."""

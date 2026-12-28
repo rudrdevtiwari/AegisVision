@@ -22,7 +22,9 @@ from src.config import (
     DEFAULT_TARGET_CLASSES,
     OBJECT_METRIC_HEIGHTS,
     DEFAULT_PYTORCH_WEIGHTS,
+    FINETUNED_PYTORCH_WEIGHTS,
     FALLBACK_PYTORCH_WEIGHTS,
+    DEFAULT_ONNX_WEIGHTS,
 )
 from src.detector import ObjectDetector, Detection2D, ULTRALYTICS_AVAILABLE
 from src.depth_engine import DepthEngine, SpatialObject3D
@@ -216,8 +218,10 @@ if menu_choice == "📹 3D Perception & Tracking Studio":
         model_options = {
             "Base YOLOv8 (80 COCO Classes: Phones, Cups, Bottles, Tools, etc.)": FALLBACK_PYTORCH_WEIGHTS,
         }
-        if DEFAULT_PYTORCH_WEIGHTS.exists():
-            model_options["Fine-Tuned Robotic Model (weights/best.pt)"] = DEFAULT_PYTORCH_WEIGHTS
+        if FINETUNED_PYTORCH_WEIGHTS.exists():
+            model_options["Fine-Tuned Robotic Model (weights/best.pt)"] = FINETUNED_PYTORCH_WEIGHTS
+        if DEFAULT_ONNX_WEIGHTS.exists():
+            model_options["ONNX Edge Engine (weights/best.onnx)"] = DEFAULT_ONNX_WEIGHTS
 
         selected_model_name = st.selectbox("Perception Model Engine", list(model_options.keys()), index=0)
         active_weights = model_options[selected_model_name]
@@ -263,6 +267,8 @@ if menu_choice == "📹 3D Perception & Tracking Studio":
                     status_zone.error("⚠️ Local webcam feed unavailable. Please switch to 'Synthetic Robotics Simulation' or 'Browser WebRTC Camera (Snapshot)'.")
                 else:
                     stop_btn = st.button("⏹️ Disengage Perception Feed")
+                    last_plot_time = 0.0
+                    plot_tick = 0
                     while engage_stream and cap.isOpened() and not stop_btn:
                         ok, live_frame = cap.read()
                         if not ok:
@@ -274,7 +280,10 @@ if menu_choice == "📹 3D Perception & Tracking Studio":
                             conf_threshold=conf_slider,
                             filter_targets=not detect_all,
                         )
-                        spatial_objs = depth_engine.localize_detections(dets_2d)
+                        spatial_objs = depth_engine.localize_detections(
+                            dets_2d,
+                            frame_shape=live_frame.shape[:2],
+                        )
 
                         if enable_kalman:
                             final_objs = tracker.track(spatial_objs)
@@ -294,7 +303,33 @@ if menu_choice == "📹 3D Perception & Tracking Studio":
                         draw_header_hud(live_frame, "3D Robot Perception", current_fps)
                         ros_node.publish_objects(final_objs)
 
+                        safety = ros_node.get_safety_status()
+                        primary = ros_node.get_primary_target()
+                        if safety:
+                            status_zone.warning(
+                                f"⚠️ HUMAN SAFETY ZONE ACTIVE: Operator at {safety['distance_m']:.2f}m "
+                                f"(< {safety['threshold_m']:.2f}m). Pick execution paused."
+                            )
+                        elif primary:
+                            status_zone.success(
+                                f"🎯 Primary Pick Target: {primary.label.upper()} | "
+                                f"XYZ: [{primary.x:+.2f}m, {primary.y:+.2f}m, {primary.z:.2f}m]"
+                            )
+                        else:
+                            status_zone.info("🔍 Scanning workspace for manipulation targets...")
+
                         video_canvas.image(cv2.cvtColor(live_frame, cv2.COLOR_BGR2RGB), channels="RGB")
+
+                        now_ts = time.time()
+                        if now_ts - last_plot_time >= 0.25:
+                            plot_tick += 1
+                            plot_zone.plotly_chart(
+                                build_3d_spatial_plot(final_objs),
+                                use_container_width=True,
+                                key=f"live_3d_plot_{plot_tick}",
+                            )
+                            last_plot_time = now_ts
+
                         time.sleep(0.01)
 
                     cap.release()
@@ -358,7 +393,10 @@ if menu_choice == "📹 3D Perception & Tracking Studio":
                             conf_threshold=conf_slider,
                             filter_targets=not detect_all,
                         )
-                        spatial_objs = depth_engine.localize_detections(dets_2d)
+                        spatial_objs = depth_engine.localize_detections(
+                            dets_2d,
+                            frame_shape=parsed_mat.shape[:2],
+                        )
 
                         for obj in spatial_objs:
                             draw_spatial_bbox(
@@ -400,7 +438,10 @@ if menu_choice == "📹 3D Perception & Tracking Studio":
                             conf_threshold=conf_slider,
                             filter_targets=not detect_all,
                         )
-                        spatial_objs = depth_engine.localize_detections(dets_2d)
+                        spatial_objs = depth_engine.localize_detections(
+                            dets_2d,
+                            frame_shape=parsed_mat.shape[:2],
+                        )
 
                         for obj in spatial_objs:
                             draw_spatial_bbox(

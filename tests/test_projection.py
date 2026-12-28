@@ -88,6 +88,33 @@ class TestProjectionMath(unittest.TestCase):
         self.assertGreater(obj3d.z, 0.1)
         self.assertGreater(obj3d.distance, 0.1)
 
+    def test_resolution_scaled_intrinsics_projection(self):
+        """
+        Verify that a 1280x720 frame scales calibrated 640x480 intrinsics so the
+        optical center (640, 360) still projects to X=0.0, Y=0.0.
+        """
+        x, y, z = self.engine.deproject_pixel_to_3d(
+            u=640.0, v=360.0, depth_z=1.0, frame_shape=(720, 1280)
+        )
+        self.assertAlmostEqual(x, 0.0, places=4)
+        self.assertAlmostEqual(y, 0.0, places=4)
+        self.assertAlmostEqual(z, 1.0, places=4)
+
+    def test_seated_person_partial_visibility_depth(self):
+        """
+        A seated person whose bounding box touches the bottom of a 480p frame
+        uses the upper-body prior (0.55m) instead of full standing height (1.70m).
+        """
+        # bbox height = 330px, width = 300px, touches bottom edge (y2=480)
+        est_z = self.engine.estimate_monocular_depth(
+            label="person",
+            bbox_height_px=330.0,
+            frame_shape=(480, 640),
+            bbox=(170, 150, 470, 480),
+        )
+        # Expected: (600 * 0.55) / 330 = 1.00m (not ~3.09m)
+        self.assertAlmostEqual(est_z, 1.00, places=2)
+
 
 if __name__ == "__main__":
     unittest.main()

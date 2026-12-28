@@ -83,6 +83,49 @@ class TestDetectorAndTracker(unittest.TestCase):
         self.assertAlmostEqual(telemetry[0]["z"], 0.45, places=2)
         self.assertAlmostEqual(telemetry[0]["distance"], obj.distance, places=3)
 
+    def test_spatial_tracker_one_to_one_same_class_association(self):
+        """
+        Two nearby objects of the SAME class within the association gate must stay
+        on two distinct Kalman tracks instead of collapsing onto one track.
+        """
+        tracker = SpatialTracker3D(association_gate_meters=0.40)
+
+        bottle_left = SpatialObject3D("bottle", 39, 0.90, (10, 10, 50, 100), (30, 55), -0.05, 0.0, 0.60, "RGB-D")
+        bottle_right = SpatialObject3D("bottle", 39, 0.91, (60, 10, 100, 100), (80, 55), 0.10, 0.0, 0.60, "RGB-D")
+
+        # Frame 1: initialize 2 distinct bottle tracks
+        res1 = tracker.track([bottle_left, bottle_right])
+        self.assertEqual(len(res1), 2)
+        self.assertEqual(len(tracker.tracks), 2)
+
+        # Frame 2: both move slightly; must remain 2 distinct tracks and stay separated
+        bottle_left_2 = SpatialObject3D("bottle", 39, 0.90, (10, 10, 50, 100), (30, 55), -0.04, 0.0, 0.60, "RGB-D")
+        bottle_right_2 = SpatialObject3D("bottle", 39, 0.91, (60, 10, 100, 100), (80, 55), 0.11, 0.0, 0.60, "RGB-D")
+        res2 = tracker.track([bottle_left_2, bottle_right_2])
+        self.assertEqual(len(res2), 2)
+        self.assertEqual(len(tracker.tracks), 2)
+        self.assertNotAlmostEqual(res2[0].x, res2[1].x, places=2)
+
+    def test_ros2_excludes_person_from_primary_pick_and_triggers_safety(self):
+        """
+        Verify ROS 2 node never selects a 'person' as primary pick target and
+        triggers the human safety alert when a person is closer than 0.80m.
+        """
+        node = SpatialPerceptionNode()
+        human = SpatialObject3D("person", 0, 0.99, (100, 50, 400, 480), (250, 265), 0.0, 0.0, 0.55, "Prior")
+        bottle = SpatialObject3D("bottle", 39, 0.85, (420, 200, 480, 380), (450, 290), 0.20, 0.05, 0.65, "Prior")
+
+        node.publish_objects([human, bottle])
+
+        primary = node.get_primary_target()
+        self.assertIsNotNone(primary)
+        self.assertEqual(primary.label, "bottle")
+
+        safety = node.get_safety_status()
+        self.assertIsNotNone(safety)
+        self.assertTrue(safety["active"])
+        self.assertLess(safety["distance_m"], 0.80)
+
 
 if __name__ == "__main__":
     unittest.main()

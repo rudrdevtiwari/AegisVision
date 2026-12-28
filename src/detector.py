@@ -54,39 +54,43 @@ class ObjectDetector:
         weights_path: Optional[Path] = None,
         target_classes: Optional[List[str]] = None,
         device: str = "cpu",
+        use_onnx: bool = False,
     ):
         self.device = device
         self.target_classes = target_classes or DEFAULT_TARGET_CLASSES
         self.model = None
         self.backend = "none"
+        self.active_weights_path: Optional[Path] = None
 
-        # Resolve weights hierarchy: custom trained -> base yolov8n -> none
+        # Resolve weights hierarchy: explicit path -> optional ONNX -> default PyTorch -> fallback
+        candidates = [weights_path]
+        if use_onnx:
+            candidates.append(DEFAULT_ONNX_WEIGHTS)
+        candidates.extend([DEFAULT_PYTORCH_WEIGHTS, FALLBACK_PYTORCH_WEIGHTS, Path("yolov8n.pt")])
+
         resolved_weights = None
-        for candidate in [weights_path, DEFAULT_PYTORCH_WEIGHTS, FALLBACK_PYTORCH_WEIGHTS, Path("yolov8n.pt")]:
+        for candidate in candidates:
             if candidate and Path(candidate).exists():
                 resolved_weights = Path(candidate)
                 break
 
         if ULTRALYTICS_AVAILABLE:
-            model_target = str(resolved_weights) if resolved_weights else "yolov8n.pt"
-            try:
-                self.model = YOLO(model_target)
-                self.backend = "ultralytics_pytorch"
-                print(f"[DETECTOR] Initialized YOLOv8 perception engine ({model_target})")
-            except Exception as err:
-                print(f"[DETECTOR] Warning initializing YOLO: {err}")
-                self.model = None
+            model_target = resolved_weights if resolved_weights else Path("yolov8n.pt")
+            self.load_weights(model_target)
         else:
             print("[DETECTOR] Warning: 'ultralytics' not installed. Install via requirements.txt.")
 
     def load_weights(self, weights_path: Path) -> bool:
-        """Dynamically hot-swap detector model weights."""
+        """Dynamically hot-swap detector model weights (.pt or .onnx)."""
         if not ULTRALYTICS_AVAILABLE:
             return False
         try:
-            self.model = YOLO(str(weights_path))
-            self.backend = "ultralytics_pytorch"
-            print(f"[DETECTOR] Switched weights to: {weights_path}")
+            weights_path = Path(weights_path)
+            is_onnx = weights_path.suffix.lower() == ".onnx"
+            self.model = YOLO(str(weights_path), task="detect") if is_onnx else YOLO(str(weights_path))
+            self.backend = "onnx_runtime" if is_onnx else "ultralytics_pytorch"
+            self.active_weights_path = weights_path
+            print(f"[DETECTOR] Initialized YOLOv8 perception engine ({weights_path}) [{self.backend}]")
             return True
         except Exception as err:
             print(f"[DETECTOR] Error loading weights {weights_path}: {err}")
