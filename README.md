@@ -8,7 +8,8 @@
 [![ROS 2](https://img.shields.io/badge/ROS%202-Humble%20%7C%20Iron%20%7C%20Jazzy-orange.svg)](https://www.ros.org/)
 [![ONNX Runtime](https://img.shields.io/badge/ONNX%20Runtime-1.18%2B-blueviolet.svg)](https://onnxruntime.ai/)
 [![Streamlit](https://img.shields.io/badge/Streamlit-1.35%2B-ff4b4b.svg)](https://streamlit.io/)
-[![Unit Tests](https://img.shields.io/badge/Unit%20Tests-10%2F10%20Passed-brightgreen.svg)](run_tests.py)
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/rudrdevtiwari/AegisVision/blob/main/training/train_colab.ipynb)
+[![Unit Tests](https://img.shields.io/badge/Unit%20Tests-16%2F16%20Passed-brightgreen.svg)](run_tests.py)
 
 ---
 
@@ -37,11 +38,12 @@ Standard computer vision models output 2D bounding boxes in screen pixel coordin
 
 1. **YOLOv8 Tabletop Object Localization**: Detects common manipulation items (`bottle`, `cup`, `bowl`, `box`, `tool`, `gear`, `clamp`, `mouse`, `apple`) at **≥30 FPS** on standard CPU hardware.
 2. **Inverse Pinhole De-Projection**: Translates $(u, v)$ pixel centroids and depth $Z$ directly to Cartesian space $(X, Y, Z)$ using camera intrinsics $\mathbf{K}$.
-3. **Dual-Depth Modality Support**:
+3. **Tri-Modal Depth Support**:
    - **RGB-D Sensor**: Median-kernel sampling across the central 40% bounding box region to eliminate edge noise and foreground bleeding.
-   - **Monocular Fallback**: Optical perspective geometry using metric physical priors ($H_{\text{real}}$) for seamless operation on standard webcams.
-4. **3D Kalman Filter Trajectory Smoothing**: 6-DoF state-space filter ($x, y, z, \dot{x}, \dot{y}, \dot{z}$) that dampens high-frequency sensor noise and prevents jitter in MoveIt 2 trajectory planning.
-5. **Native ROS 2 Integration with Standalone Fallback**: Broadcasts to `/detected_objects/poses` (`geometry_msgs/PoseArray`) and `/detected_objects/primary_pose` (`geometry_msgs/PoseStamped`). Automatically falls back to an in-memory buffer if `rclpy` is absent.
+   - **Depth Anything V2 Metric (Neural AI Depth)**: Dense per-pixel metric depth estimation from a standard webcam via Hugging Face Transformers, with live `INFERNO` heatmap rendering.
+   - **Monocular Geometric Prior**: Resolution-scaled optical perspective geometry using metric physical priors ($H_{\text{real}}$) for fast CPU operation.
+4. **3D Kalman Filter Trajectory Smoothing**: 6-DoF state-space filter ($x, y, z, \dot{x}, \dot{y}, \dot{z}$) with 1-to-1 gated track association that dampens sensor noise and prevents jitter in MoveIt 2 trajectory planning.
+5. **Native ROS 2 Integration & Human Safety Zone**: Broadcasts pickable targets to `/detected_objects/poses` (`geometry_msgs/PoseArray`) and `/detected_objects/primary_pose` (`geometry_msgs/PoseStamped`), automatically excludes humans from pick targets, and triggers a safety pause when an operator enters `< 0.80m`. Automatically falls back to Standalone Mode if `rclpy` is absent.
 6. **Plotly 3D Cartesian Visualizer**: Real-time interactive point-cloud rendering in Streamlit displaying the camera origin $(0, 0, 0)$, sightlines, and object spatial coordinates.
 
 ---
@@ -120,12 +122,14 @@ SpatialVision/
 │   ├── config.py                # Hyperparameters, directories, camera models
 │   ├── detector.py              # YOLOv8 PyTorch/ONNX inference engine
 │   ├── depth_engine.py          # Metric depth processing & 3D coordinate de-projection
+│   ├── neural_depth.py          # Depth Anything V2 Metric neural estimator & heatmap
 │   ├── spatial_tracker.py       # 3D Kalman Filter for trajectory smoothing
-│   ├── ros2_node.py             # ROS 2 PoseArray publisher node
+│   ├── ros2_node.py             # ROS 2 PoseArray publisher & Human Safety node
 │   └── utils.py                 # 3D wireframe bounding boxes, HUD, FPS meter
 ├── training/
 │   ├── download_dataset.py      # Automated dataset retrieval & tabletop synthesis
-│   └── train.py                 # PyTorch mixed-precision training & ONNX export
+│   ├── train.py                 # PyTorch mixed-precision training & ONNX export
+│   └── train_colab.ipynb        # One-click Google Colab T4 GPU training & benchmark notebook
 ├── tests/
 │   ├── test_projection.py       # Math unit tests (pixel-to-3D projection verification)
 │   └── test_detector.py         # Inference, Kalman filtering, and ROS 2 cache tests
@@ -146,13 +150,18 @@ SpatialVision/
 python training/download_dataset.py --train-samples 150 --val-samples 35
 ```
 
-### 2. Fine-tune YOLOv8 & Export ONNX
+### 2. Fine-tune YOLOv8 & Export ONNX (Local CPU/GPU)
 ```bash
 python training/train.py --epochs 10 --batch 8 --imgsz 640
 ```
 This fine-tunes the model with spatial augmentations (HSV-H/S/V, mosaic, perspective jitter) and exports:
 - `weights/best.pt` (PyTorch Checkpoint)
 - `weights/best.onnx` (Optimized ONNX Runtime Engine, Opset 17)
+
+### 3. Train on Free Google Colab T4 GPU (Recommended)
+Click the badge below to train **YOLOv8s** for 50 epochs with `fp16` mixed precision, benchmark **PyTorch vs. ONNX Runtime** FPS, view PR/Confusion Matrix plots, and download `weights/best.pt` + `weights/best.onnx`:
+
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/rudrdevtiwari/AegisVision/blob/main/training/train_colab.ipynb)
 
 ---
 
@@ -178,6 +187,8 @@ python cli.py --demo --frames 10
 ### 4. Run Real-Time Camera Stream
 ```bash
 python cli.py --camera
+# Or with Depth Anything V2 Metric Neural Depth + PiP Heatmap:
+python cli.py --camera --neural-depth
 ```
 
 ### 5. Launch Interactive Streamlit 3D Studio
@@ -194,4 +205,4 @@ Execute all mathematical and perception test benchmarks:
 ```bash
 python run_tests.py
 ```
-**Expected Outcome**: `10 / 10 tests passed (100% pass rate)`.
+**Expected Outcome**: `16 / 16 tests passed (100% pass rate)`.
