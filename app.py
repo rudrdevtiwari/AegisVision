@@ -7,6 +7,13 @@ Interactive Streamlit 3D Studio featuring YOLOv8 Detection, Pinhole 3D De-projec
 import os
 os.environ["KMP_DUPLICATE_LIB_OK"] = "TRUE"
 
+# Prevent Streamlit's file watcher from crashing on PyTorch's dynamic torch.classes.__path__
+try:
+    import torch
+    torch.classes.__path__ = []
+except Exception:
+    pass
+
 import time
 import cv2
 import numpy as np
