@@ -17,6 +17,7 @@ from pathlib import Path
 from src.config import BASE_DIR, DEFAULT_INTRINSICS, DEFAULT_PYTORCH_WEIGHTS, WEIGHTS_DIR
 from src.detector import ObjectDetector, ULTRALYTICS_AVAILABLE
 from src.depth_engine import DepthEngine, SpatialObject3D
+from src.neural_depth import NeuralDepthEstimator, NEURAL_DEPTH_AVAILABLE, colorize_depth_map
 from src.spatial_tracker import SpatialTracker3D
 from src.ros2_node import SpatialPerceptionNode, ROS2_AVAILABLE
 from src.utils import FPSCounter, draw_spatial_bbox, draw_header_hud, generate_synthetic_demo_frame
@@ -107,7 +108,13 @@ def run_demo(depth_engine: DepthEngine, tracker: SpatialTracker3D, ros_node: Spa
     return 0
 
 
-def run_camera(detector: ObjectDetector, depth_engine: DepthEngine, tracker: SpatialTracker3D, ros_node: SpatialPerceptionNode):
+def run_camera(
+    detector: ObjectDetector,
+    depth_engine: DepthEngine,
+    tracker: SpatialTracker3D,
+    ros_node: SpatialPerceptionNode,
+    use_neural_depth: bool = False,
+):
     """Execute real-time 3D spatial perception from local camera."""
     print("=" * 76)
     print("  SPATIALVISION - REAL-TIME 3D SPATIAL PERCEPTION STREAM")
@@ -135,8 +142,13 @@ def run_camera(detector: ObjectDetector, depth_engine: DepthEngine, tracker: Spa
             # 1. Detect 2D targets
             detections_2d = detector.detect(frame, conf_threshold=0.40)
 
-            # 2. De-project to metric 3D coordinates (resolution-aware intrinsics)
-            spatial_objects = depth_engine.localize_detections(detections_2d, frame_shape=frame.shape[:2])
+            # 2. De-project to metric 3D coordinates (resolution-aware intrinsics + optional Depth Anything V2)
+            spatial_objects = depth_engine.localize_detections(
+                detections_2d,
+                frame_shape=frame.shape[:2],
+                frame_bgr=frame,
+                use_neural_depth=use_neural_depth,
+            )
 
             # 3. Apply 3D Kalman Filter
             smoothed_objects = tracker.track(spatial_objects)
@@ -147,6 +159,23 @@ def run_camera(detector: ObjectDetector, depth_engine: DepthEngine, tracker: Spa
                 print(f"\r[{current_fps:.1f} FPS] Detected: {obj.label} | XYZ: [{obj.x:+.2f}m, {obj.y:+.2f}m, {obj.z:.2f}m]", end="", flush=True)
 
             draw_header_hud(frame, "3D Robot Perception", current_fps)
+
+            # Picture-in-Picture depth heatmap when Neural Depth is active
+            if use_neural_depth and depth_engine.last_depth_map is not None:
+                depth_vis = colorize_depth_map(depth_engine.last_depth_map)
+                pip_w, pip_h = 180, 135
+                pip = cv2.resize(depth_vis, (pip_w, pip_h))
+                fh, fw = frame.shape[:2]
+                if fh > pip_h + 60 and fw > pip_w + 20:
+                    frame[fh - pip_h - 10 : fh - 10, fw - pip_w - 10 : fw - 10] = pip
+                    cv2.rectangle(
+                        frame,
+                        (fw - pip_w - 10, fh - pip_h - 10),
+                        (fw - 10, fh - 10),
+                        (212, 182, 6),
+                        1,
+                    )
+
             ros_node.publish_objects(smoothed_objects)
 
             cv2.imshow("SpatialVision: 3D Robot Perception & Spatial Tracking", frame)
@@ -176,12 +205,14 @@ Execution Examples:
     parser.add_argument("--verify", action="store_true", help="Perform subsystem diagnostic checks")
     parser.add_argument("--demo", action="store_true", help="Run synthetic 3D perception simulation")
     parser.add_argument("--camera", action="store_true", help="Launch live camera 3D object tracking stream")
+    parser.add_argument("--neural-depth", action="store_true", help="Enable Depth Anything V2 neural metric depth for --camera")
     parser.add_argument("--frames", type=int, default=10, help="Number of benchmark simulation cycles (default: 10)")
 
     args = parser.parse_args()
 
     detector = ObjectDetector()
-    depth_engine = DepthEngine()
+    neural_depth = NeuralDepthEstimator(min_interval_s=0.35) if args.neural_depth else None
+    depth_engine = DepthEngine(neural_estimator=neural_depth)
     tracker = SpatialTracker3D()
     ros_node = SpatialPerceptionNode()
 
@@ -190,7 +221,7 @@ Execution Examples:
     elif args.demo:
         sys.exit(run_demo(depth_engine, tracker, ros_node, frames=args.frames))
     elif args.camera:
-        sys.exit(run_camera(detector, depth_engine, tracker, ros_node))
+        sys.exit(run_camera(detector, depth_engine, tracker, ros_node, use_neural_depth=args.neural_depth))
     else:
         print("[INFO] No parameters supplied. Running subsystem verification and synthetic demo...\n")
         run_verify(detector, depth_engine, ros_node)

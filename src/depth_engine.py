@@ -10,6 +10,7 @@ import numpy as np
 
 from src.config import CameraIntrinsics, DEFAULT_INTRINSICS, OBJECT_METRIC_HEIGHTS, DEFAULT_METRIC_HEIGHT
 from src.detector import Detection2D
+from src.neural_depth import NeuralDepthEstimator
 
 
 @dataclass
@@ -47,8 +48,14 @@ class DepthEngine:
     Orchestrates metric depth extraction and 3D pinhole back-projection.
     """
 
-    def __init__(self, intrinsics: Optional[CameraIntrinsics] = None):
+    def __init__(
+        self,
+        intrinsics: Optional[CameraIntrinsics] = None,
+        neural_estimator: Optional[NeuralDepthEstimator] = None,
+    ):
         self.intrinsics = intrinsics or DEFAULT_INTRINSICS
+        self.neural_estimator = neural_estimator
+        self.last_depth_map: Optional[np.ndarray] = None
 
     def deproject_pixel_to_3d(
         self,
@@ -159,24 +166,51 @@ class DepthEngine:
         detections_2d: List[Detection2D],
         depth_map: Optional[np.ndarray] = None,
         frame_shape: Optional[Tuple[int, int]] = None,
+        frame_bgr: Optional[np.ndarray] = None,
+        use_neural_depth: bool = False,
+        force_neural_infer: bool = False,
     ) -> List[SpatialObject3D]:
         """
         Convert a list of 2D optical detections into metric 3D spatial objects.
+        Depth priority:
+          1. Hardware RGB-D depth_map ("RGB-D Sensor")
+          2. Depth Anything V2 Metric neural estimator ("Depth Anything V2")
+          3. Pinhole geometric object-height prior ("Pinhole Geometric Prior")
         """
         spatial_objects: List[SpatialObject3D] = []
 
-        if frame_shape is None and depth_map is not None and depth_map.size > 0:
-            frame_shape = (depth_map.shape[0], depth_map.shape[1])
+        if frame_shape is None:
+            if depth_map is not None and depth_map.size > 0:
+                frame_shape = (depth_map.shape[0], depth_map.shape[1])
+            elif frame_bgr is not None and frame_bgr.size > 0:
+                frame_shape = (frame_bgr.shape[0], frame_bgr.shape[1])
+
+        active_depth_map = depth_map
+        active_depth_label = "RGB-D Sensor"
+
+        # Optional neural monocular metric depth when no hardware RGB-D map is supplied
+        if (
+            active_depth_map is None
+            and use_neural_depth
+            and self.neural_estimator is not None
+            and frame_bgr is not None
+        ):
+            neural_map = self.neural_estimator.estimate_depth(frame_bgr, force=force_neural_infer)
+            if neural_map is not None:
+                active_depth_map = neural_map
+                active_depth_label = "Depth Anything V2"
+
+        self.last_depth_map = active_depth_map
 
         for d2 in detections_2d:
             depth_z = None
             depth_source = "Pinhole Geometric Prior"
 
-            # 1. Attempt depth map extraction if available
-            if depth_map is not None:
-                depth_z = self.extract_depth_from_map(d2.bbox, depth_map)
+            # 1. Extract from RGB-D or Neural Metric Depth map if available
+            if active_depth_map is not None:
+                depth_z = self.extract_depth_from_map(d2.bbox, active_depth_map)
                 if depth_z is not None and depth_z > 0.05:
-                    depth_source = "RGB-D Sensor"
+                    depth_source = active_depth_label
 
             # 2. Fallback to geometric perspective prior
             if depth_z is None:

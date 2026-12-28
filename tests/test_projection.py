@@ -9,6 +9,7 @@ import numpy as np
 from src.config import CameraIntrinsics
 from src.depth_engine import DepthEngine, SpatialObject3D
 from src.detector import Detection2D
+from src.neural_depth import colorize_depth_map
 
 
 class TestProjectionMath(unittest.TestCase):
@@ -114,6 +115,43 @@ class TestProjectionMath(unittest.TestCase):
         )
         # Expected: (600 * 0.55) / 330 = 1.00m (not ~3.09m)
         self.assertAlmostEqual(est_z, 1.00, places=2)
+
+    def test_neural_depth_integration_and_fallback(self):
+        """
+        Verify DepthEngine uses Depth Anything V2 metric map when enabled,
+        caches last_depth_map, and falls back to Pinhole Geometric Prior when disabled.
+        """
+        class MockNeuralEstimator:
+            def estimate_depth(self, frame_bgr, force=False):
+                # Constant 0.72m metric depth map
+                return np.full(frame_bgr.shape[:2], 0.72, dtype=np.float32)
+
+        engine = DepthEngine(intrinsics=self.intrinsics, neural_estimator=MockNeuralEstimator())
+        dummy_frame = np.zeros((480, 640, 3), dtype=np.uint8)
+        det = Detection2D("bottle", 39, 0.91, (260, 140, 380, 340), (320.0, 240.0))
+
+        # 1. With neural depth enabled
+        objs_neural = engine.localize_detections(
+            [det], frame_bgr=dummy_frame, use_neural_depth=True
+        )
+        self.assertEqual(len(objs_neural), 1)
+        self.assertEqual(objs_neural[0].depth_source, "Depth Anything V2")
+        self.assertAlmostEqual(objs_neural[0].z, 0.72, places=2)
+        self.assertIsNotNone(engine.last_depth_map)
+
+        # 2. With neural depth disabled -> geometric prior fallback
+        objs_prior = engine.localize_detections(
+            [det], frame_bgr=dummy_frame, use_neural_depth=False
+        )
+        self.assertEqual(objs_prior[0].depth_source, "Pinhole Geometric Prior")
+        self.assertAlmostEqual(objs_prior[0].z, 0.66, places=2)
+
+    def test_colorize_depth_map_output(self):
+        """Verify depth heatmap rendering outputs valid (H, W, 3) uint8 BGR image."""
+        depth_m = np.linspace(0.3, 3.0, 480 * 640, dtype=np.float32).reshape(480, 640)
+        heatmap = colorize_depth_map(depth_m)
+        self.assertEqual(heatmap.shape, (480, 640, 3))
+        self.assertEqual(heatmap.dtype, np.uint8)
 
 
 if __name__ == "__main__":

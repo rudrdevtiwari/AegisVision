@@ -28,6 +28,7 @@ from src.config import (
 )
 from src.detector import ObjectDetector, Detection2D, ULTRALYTICS_AVAILABLE
 from src.depth_engine import DepthEngine, SpatialObject3D
+from src.neural_depth import NeuralDepthEstimator, NEURAL_DEPTH_AVAILABLE, colorize_depth_map
 from src.spatial_tracker import SpatialTracker3D
 from src.ros2_node import SpatialPerceptionNode, ROS2_AVAILABLE
 from src.utils import FPSCounter, draw_spatial_bbox, draw_header_hud, generate_synthetic_demo_frame
@@ -172,7 +173,8 @@ st.markdown("""
 @st.cache_resource
 def get_perception_stack():
     detector = ObjectDetector()
-    depth_engine = DepthEngine()
+    neural_depth = NeuralDepthEstimator(min_interval_s=0.4)
+    depth_engine = DepthEngine(neural_estimator=neural_depth)
     tracker = SpatialTracker3D()
     ros_node = SpatialPerceptionNode()
     return detector, depth_engine, tracker, ros_node
@@ -231,6 +233,23 @@ if menu_choice == "📹 3D Perception & Tracking Studio":
 
         engage_stream = st.toggle("Engage 3D Perception Pipeline", value=False)
         enable_kalman = st.checkbox("Enable 3D Kalman Filter Smoothing", value=True)
+
+        depth_mode_options = ["Pinhole Geometric Prior (Fast CPU)"]
+        if NEURAL_DEPTH_AVAILABLE:
+            depth_mode_options.append("Depth Anything V2 Metric (Neural AI Depth)")
+        depth_mode = st.selectbox(
+            "Monocular Depth Engine",
+            depth_mode_options,
+            index=0,
+            help="Depth Anything V2 predicts dense metric depth maps (first run downloads ~95MB checkpoint).",
+        )
+        use_neural_depth = depth_mode.startswith("Depth Anything V2")
+        show_depth_map = (
+            st.checkbox("Show Live Depth Map (INFERNO Heatmap)", value=True)
+            if use_neural_depth
+            else False
+        )
+
         conf_slider = st.slider("Detection Confidence Cutoff", 0.10, 0.90, 0.25, 0.05, help="Lower value increases sensitivity for webcams in low ambient lighting.")
 
         detect_all = st.checkbox("Detect All Recognized Objects (Unfiltered)", value=True, help="When checked, any recognized desktop/manipulation item is localized in 3D.")
@@ -252,6 +271,7 @@ if menu_choice == "📹 3D Perception & Tracking Studio":
 
     with stream_col:
         video_canvas = st.empty()
+        depth_canvas = st.empty()
         status_zone = st.empty()
         plot_zone = st.empty()
 
@@ -283,6 +303,8 @@ if menu_choice == "📹 3D Perception & Tracking Studio":
                         spatial_objs = depth_engine.localize_detections(
                             dets_2d,
                             frame_shape=live_frame.shape[:2],
+                            frame_bgr=live_frame,
+                            use_neural_depth=use_neural_depth,
                         )
 
                         if enable_kalman:
@@ -319,6 +341,15 @@ if menu_choice == "📹 3D Perception & Tracking Studio":
                             status_zone.info("🔍 Scanning workspace for manipulation targets...")
 
                         video_canvas.image(cv2.cvtColor(live_frame, cv2.COLOR_BGR2RGB), channels="RGB")
+                        if show_depth_map and depth_engine.last_depth_map is not None:
+                            depth_vis = colorize_depth_map(depth_engine.last_depth_map)
+                            depth_canvas.image(
+                                cv2.cvtColor(depth_vis, cv2.COLOR_BGR2RGB),
+                                caption="Depth Anything V2 Metric Heatmap (Warm = Close, Dark = Far)",
+                                channels="RGB",
+                            )
+                        else:
+                            depth_canvas.empty()
 
                         now_ts = time.time()
                         if now_ts - last_plot_time >= 0.25:
@@ -396,6 +427,9 @@ if menu_choice == "📹 3D Perception & Tracking Studio":
                         spatial_objs = depth_engine.localize_detections(
                             dets_2d,
                             frame_shape=parsed_mat.shape[:2],
+                            frame_bgr=parsed_mat,
+                            use_neural_depth=use_neural_depth,
+                            force_neural_infer=True,
                         )
 
                         for obj in spatial_objs:
@@ -411,6 +445,13 @@ if menu_choice == "📹 3D Perception & Tracking Studio":
                         draw_header_hud(parsed_mat, "3D Snapshot Perception", None, mode_name="SNAPSHOT")
                         ros_node.publish_objects(spatial_objs)
                         video_canvas.image(cv2.cvtColor(parsed_mat, cv2.COLOR_BGR2RGB), channels="RGB")
+                        if show_depth_map and depth_engine.last_depth_map is not None:
+                            depth_vis = colorize_depth_map(depth_engine.last_depth_map)
+                            depth_canvas.image(
+                                cv2.cvtColor(depth_vis, cv2.COLOR_BGR2RGB),
+                                caption="Depth Anything V2 Metric Heatmap (Warm = Close, Dark = Far)",
+                                channels="RGB",
+                            )
                         plot_zone.plotly_chart(build_3d_spatial_plot(spatial_objs), use_container_width=True)
 
                         if spatial_objs:
@@ -441,6 +482,9 @@ if menu_choice == "📹 3D Perception & Tracking Studio":
                         spatial_objs = depth_engine.localize_detections(
                             dets_2d,
                             frame_shape=parsed_mat.shape[:2],
+                            frame_bgr=parsed_mat,
+                            use_neural_depth=use_neural_depth,
+                            force_neural_infer=True,
                         )
 
                         for obj in spatial_objs:
@@ -456,6 +500,13 @@ if menu_choice == "📹 3D Perception & Tracking Studio":
                         draw_header_hud(parsed_mat, "Static Workspace Inspection", None, mode_name="STATIC")
                         ros_node.publish_objects(spatial_objs)
                         video_canvas.image(cv2.cvtColor(parsed_mat, cv2.COLOR_BGR2RGB), channels="RGB")
+                        if show_depth_map and depth_engine.last_depth_map is not None:
+                            depth_vis = colorize_depth_map(depth_engine.last_depth_map)
+                            depth_canvas.image(
+                                cv2.cvtColor(depth_vis, cv2.COLOR_BGR2RGB),
+                                caption="Depth Anything V2 Metric Heatmap (Warm = Close, Dark = Far)",
+                                channels="RGB",
+                            )
                         plot_zone.plotly_chart(build_3d_spatial_plot(spatial_objs), use_container_width=True)
         else:
             idle_canvas = generate_synthetic_demo_frame(step=0)
